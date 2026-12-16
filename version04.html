@@ -1,0 +1,2681 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport"
+ content="width=device-width,initial-scale=1">
+
+<title>Virtuelle Zahnmedizin – Version 0.4</title>
+
+<style>
+body{
+ margin:0;
+ background:#15313d;
+ font:16px system-ui;
+}
+#loading{
+ position:fixed;
+ inset:0;
+ display:grid;
+ place-items:center;
+ color:white;
+ padding:30px;
+ white-space:pre-wrap;
+}
+</style>
+
+<script type="importmap">
+{
+ "imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+ }
+}
+</script>
+</head>
+
+<body>
+
+<div id="loading">
+Virtuelle Zahnmedizin 0.4
+Behandlungsraum wird geladen …
+</div>
+
+<script>
+
+window.showError=function(message){
+
+ let out=document.getElementById("error");
+
+ if(!out){
+
+  out=document.createElement("div");
+
+  out.id="error";
+
+  document.body.appendChild(out);
+
+ }
+
+ Object.assign(out.style,{
+  display:"block",
+  position:"fixed",
+  left:"15px",
+  right:"15px",
+  bottom:"15px",
+  padding:"16px",
+  background:"#902f40",
+  color:"white",
+  whiteSpace:"pre-wrap",
+  zIndex:"9999"
+ });
+
+ out.textContent="Fehler: "+message;
+
+};
+
+window.addEventListener("error",e=>{
+
+ if(e.message)showError(e.message);
+
+});
+
+window.addEventListener("unhandledrejection",e=>{
+
+ showError(String(e.reason));
+
+});
+
+// =====================================================
+// ERWEITERUNG 0.4
+// Wird im Modulkontext der unveränderten Version 0.3
+// ausgeführt.
+// =====================================================
+
+function installVersion04(){
+
+const VERSION="0.4";
+
+document.title="Virtuelle Zahnmedizin – Version "+VERSION;
+
+document.querySelector(".badge").textContent=
+ "Virtuelle Zahnmedizin · Version "+VERSION;
+
+const footer004=document.querySelector(".card > p:last-child small");
+
+if(footer004){
+
+ footer004.textContent=
+  "Version 0.4 · Dynamischer Fallsimulator · "+
+  "Fiktive Patienten · Medizinische Freigabe ausstehend.";
+
+}
+
+const card004=document.querySelector(".card");
+
+card004.style.maxHeight="95vh";
+
+card004.style.overflowY="auto";
+
+document.querySelector(".module p").textContent=
+ "Zahnärztlicher Notdienst, Samstagabend. "+
+ "Jeder Patient hat eine individuelle Krankengeschichte. "+
+ "Erheben Sie die relevanten Befunde und "+
+ "berücksichtigen Sie das Risikoprofil.";
+
+// =====================================================
+// PATIENTENPROFILE
+// =====================================================
+
+const profiles=[
+
+{
+ id:"healthy",
+ title:"Allgemeinmedizinisch unauffällig",
+ age:38,
+ medical:
+  "Ich bin eigentlich gesund.",
+ medication:
+  "Nein, ich nehme keine regelmäßigen Medikamente.",
+ allergy:
+  "Allergien sind mir nicht bekannt.",
+ previous:
+  "Nein, ich war damit noch nicht beim Zahnarzt.",
+ important:["medical","medication","allergy"],
+ question:
+  "Wie ordnen Sie die bisherige Anamnese ein?",
+ options:[
+  "Keine besonderen Risiken bekannt",
+  "Jede Medikamentenanamnese ist entbehrlich",
+  "Ein unauffälliger Befund schließt Komplikationen aus"
+ ],
+ reason:
+  "Eine unauffällige Anamnese reduziert keine "+
+  "Notwendigkeit zur klinischen Untersuchung."
+},
+
+{
+ id:"diabetes",
+ title:"Diabetes mellitus",
+ age:57,
+ medical:
+  "Ich habe seit einigen Jahren Diabetes. "+
+  "Meine Werte waren zuletzt nicht besonders gut.",
+ medication:
+  "Ich nehme Medikamente gegen meinen Diabetes.",
+ allergy:
+  "Soweit ich weiß, habe ich keine Allergien.",
+ previous:
+  "Ich hatte bisher noch keine Behandlung wegen der Schwellung.",
+ important:["medical","medication"],
+ question:
+  "Welche Konsequenz hat die Diabetesanamnese?",
+ options:[
+  "Stoffwechsellage und individuelles Risiko beurteilen",
+  "Die Erkrankung ist grundsätzlich bedeutungslos",
+  "Der Diabetes erklärt jeden klinischen Befund"
+ ],
+ reason:
+  "Eine gestörte Stoffwechsellage kann die "+
+  "Infektionsbeurteilung und den Heilungsverlauf beeinflussen."
+},
+
+{
+ id:"immune",
+ title:"Immunsuppression",
+ age:49,
+ medical:
+  "Ich werde wegen einer Autoimmunerkrankung behandelt.",
+ medication:
+  "Ich bekomme regelmäßig Medikamente, "+
+  "die mein Immunsystem unterdrücken.",
+ allergy:
+  "Es sind keine Allergien bekannt.",
+ previous:
+  "Ich dachte zuerst, das würde von alleine weggehen.",
+ important:["medical","medication"],
+ question:
+  "Welche Bedeutung hat die Immunsuppression?",
+ options:[
+  "Risikoprofil und mögliche atypische Symptome beachten",
+  "Fehlendes Fieber schließt eine Infektion aus",
+  "Die Medikamente sind für die Beurteilung irrelevant"
+ ],
+ reason:
+  "Unter Immunsuppression können klinische "+
+  "Infektionszeichen weniger ausgeprägt sein."
+},
+
+{
+ id:"anticoag",
+ title:"Antikoagulation",
+ age:68,
+ medical:
+  "Ich habe eine Herzrhythmusstörung.",
+ medication:
+  "Ich nehme ein blutverdünnendes Medikament. "+
+  "Mein Medikamentenplan ist in meiner Tasche.",
+ allergy:
+  "Nein, mir sind keine Allergien bekannt.",
+ previous:
+  "Nein, die Schwellung ist erst gestern entstanden.",
+ important:["medical","medication"],
+ question:
+  "Wie berücksichtigen Sie die Antikoagulation?",
+ options:[
+  "Präparat, Indikation und Blutungsrisiko klären",
+  "Die Medikation ist generell ohne Bedeutung",
+  "Die Dauertherapie eigenmächtig beenden"
+ ],
+ reason:
+  "Antikoagulation erfordert eine individuelle "+
+  "Bewertung von Blutungs- und Thromboserisiken."
+},
+
+{
+ id:"allergy",
+ title:"Medikamentenallergie",
+ age:43,
+ medical:
+  "Ich bin ansonsten gesund.",
+ medication:
+  "Ich nehme keine regelmäßigen Medikamente.",
+ allergy:
+  "Nach einem Penicillin habe ich einmal "+
+  "Atemprobleme und einen Ausschlag bekommen.",
+ previous:
+  "Wegen dieser Schwellung war ich noch nicht in Behandlung.",
+ important:["allergy"],
+ question:
+  "Was folgt aus der berichteten Allergie?",
+ options:[
+  "Reaktion dokumentieren und bei der Planung berücksichtigen",
+  "Die Allergieangabe ignorieren",
+  "Die Reaktion grundsätzlich als harmlos einstufen"
+ ],
+ reason:
+  "Die Art und Schwere einer früheren "+
+  "Arzneimittelreaktion sind sicherheitsrelevant."
+},
+
+{
+ id:"previous",
+ title:"Erfolglose Vorbehandlung",
+ age:51,
+ medical:
+  "Außer einem erhöhten Blutdruck bin ich gesund.",
+ medication:
+  "Ich nehme ein Medikament gegen den Blutdruck.",
+ allergy:
+  "Allergien sind mir nicht bekannt.",
+ previous:
+  "Ich habe schon ein Antibiotikum bekommen. "+
+  "Trotzdem ist die Schwellung größer geworden.",
+ important:["previous","medication"],
+ question:
+  "Welche Bedeutung hat der bisherige Verlauf?",
+ options:[
+  "Diagnose, Ursache und bisherige Versorgung neu beurteilen",
+  "Die Verschlechterung ist grundsätzlich unbedenklich",
+  "Eine erneute Untersuchung ist nicht erforderlich"
+ ],
+ reason:
+  "Eine Verschlechterung trotz Vorbehandlung "+
+  "erfordert eine erneute klinische Gesamtbeurteilung."
+},
+
+{
+ id:"renal",
+ title:"Eingeschränkte Nierenfunktion",
+ age:64,
+ medical:
+  "Meine Nieren funktionieren nicht mehr richtig. "+
+  "Ich bin regelmäßig beim Nephrologen.",
+ medication:
+  "Ich nehme mehrere Medikamente. "+
+  "Mein Medikamentenplan ist dabei.",
+ allergy:
+  "Nein, keine bekannten Allergien.",
+ previous:
+  "Bisher habe ich mich noch nicht behandeln lassen.",
+ important:["medical","medication"],
+ question:
+  "Welche Konsequenz hat die Nierenerkrankung?",
+ options:[
+  "Organfunktion und Medikation in die Planung einbeziehen",
+  "Die Nierenfunktion beeinflusst keine Medikamente",
+  "Die Vorerkrankung grundsätzlich ignorieren"
+ ],
+ reason:
+  "Die Nierenfunktion kann für die Auswahl "+
+  "und Verträglichkeit von Medikamenten relevant sein."
+},
+
+{
+ id:"unknown",
+ title:"Unvollständige Medikamentenanamnese",
+ age:72,
+ medical:
+  "Ich habe verschiedene Erkrankungen. "+
+  "Ich kann mir die Namen nicht alle merken.",
+ medication:
+  "Ich nehme jeden Morgen fünf Tabletten. "+
+  "Meine Tochter hat die aktuelle Medikamentenliste.",
+ allergy:
+  "Ich bin mir nicht sicher, ob ich alles vertrage.",
+ previous:
+  "Mein Hausarzt hat sich die Schwellung angesehen.",
+ important:["medical","medication","allergy"],
+ question:
+  "Wie gehen Sie mit den unvollständigen Angaben um?",
+ options:[
+  "Fehlende Informationen aktiv ergänzen und dokumentieren",
+  "Unbekannte Medikamente als nicht vorhanden eintragen",
+  "Unklare Allergien als ausgeschlossen behandeln"
+ ],
+ reason:
+  "Unbekannte Angaben sind keine negativen "+
+  "Anamnesebefunde. Unsicherheiten müssen erkennbar bleiben."
+}
+
+];
+
+let profile=profiles[0];
+
+const extraSettings=document.createElement("div");
+
+extraSettings.innerHTML=`
+ <label for="profile04">Anamneseprofil</label>
+ <select id="profile04">
+  <option value="random">Zufällige Krankengeschichte</option>
+ </select>
+
+ <label for="voice04">Patientenstimme</label>
+ <select id="voice04">
+  <option value="">Automatisch auswählen</option>
+ </select>
+
+ <button type="button" id="sample04">
+  Stimme ausprobieren
+ </button>
+`;
+
+document.querySelector(".module")
+ .appendChild(extraSettings);
+
+for(const p of profiles){
+
+ const o=document.createElement("option");
+
+ o.value=p.id;
+
+ o.textContent=p.title;
+
+ $("profile04").appendChild(o);
+
+}
+
+// =====================================================
+// STIMMEN UND SPRACHAUSGABE
+// =====================================================
+
+let availableVoices=[];
+
+function refreshVoices(){
+
+ if(!window.speechSynthesis)return;
+
+ const selected=$("voice04").value;
+
+ availableVoices=speechSynthesis.getVoices()
+  .filter(v=>/^de([-_]|$)/i.test(v.lang));
+
+ availableVoices.sort((a,b)=>{
+
+  const score=v=>
+   (v.localService?10:0)+
+   (/enhanced|premium|natural/i.test(v.name)?5:0)+
+   (v.lang==="de-DE"?3:0);
+
+  return score(b)-score(a);
+
+ });
+
+ $("voice04").replaceChildren();
+
+ const auto=document.createElement("option");
+
+ auto.value="";
+ auto.textContent="Automatisch auswählen";
+
+ $("voice04").appendChild(auto);
+
+ for(const v of availableVoices){
+
+  const o=document.createElement("option");
+
+  o.value=v.voiceURI;
+
+  o.textContent=v.name+
+   (v.localService?" · lokal":" · ggf. online");
+
+  $("voice04").appendChild(o);
+
+ }
+
+ if(availableVoices.some(v=>v.voiceURI===selected)){
+
+  $("voice04").value=selected;
+
+ }
+
+}
+
+refreshVoices();
+
+if(window.speechSynthesis){
+
+ speechSynthesis.addEventListener(
+  "voiceschanged",refreshVoices
+ );
+
+}
+
+let speechToken=0;
+
+function voiceOutput(message,role){
+
+ if(!window.speechSynthesis)return;
+
+ const token=++speechToken;
+
+ speechSynthesis.cancel();
+
+ const u=new SpeechSynthesisUtterance(message);
+
+ const selected=availableVoices.find(
+  v=>v.voiceURI===$("voice04").value
+ );
+
+ const patientVoice=selected||
+  availableVoices.find(v=>v.localService)||
+  availableVoices[0];
+
+ const staffVoice=availableVoices.find(
+  v=>v.localService&&v!==patientVoice
+ )||patientVoice;
+
+ const chosen=role==="ZFA"?staffVoice:patientVoice;
+
+ if(chosen)u.voice=chosen;
+
+ u.lang=chosen?.lang||"de-DE";
+
+ u.pitch=1;
+
+ u.rate=role==="ZFA"?1.01:
+  profile.age>=65?.88:.95;
+
+ u.volume=1;
+
+ u.onstart=()=>{
+
+  if(token!==speechToken)return;
+
+  if(role==="Patient"){
+
+   speakingUntil=performance.now()+30000;
+
+  }
+
+ };
+
+ const stop=()=>{
+
+  if(token===speechToken) speakingUntil=0;
+
+ };
+
+ u.onend=stop;
+
+ u.onerror=stop;
+
+ speechSynthesis.speak(u);
+
+}
+
+$("sample04").onclick=()=>{
+
+ voiceOutput(
+  "Guten Abend. Ich habe seit gestern "+
+  "diese Schwellung und würde das gerne "+
+  "einmal untersuchen lassen.",
+  "Patient"
+ );
+
+};
+
+speak=function(message,role="Patient"){
+
+ const c=subtitles.ctx;
+
+ c.fillStyle="#102d3b";
+
+ c.fillRect(0,0,1120,260);
+
+ text(
+  c,role.toUpperCase(),30,43,27,
+  role==="ZFA"?"#8ce3d7":"#ffd29a",700
+ );
+
+ let size=34;
+
+ if(message.length>112)size=30;
+
+ if(message.length>160)size=26;
+
+ wrap(c,message,30,93,1060,size,"white");
+
+ subtitles.texture.needsUpdate=true;
+
+ subtitles.plane.visible=true;
+
+ subtitleUntil=performance.now()+
+  Math.max(6500,message.length*80);
+
+ speakingUntil=0;
+
+ if($("voice").checked){
+
+  voiceOutput(message,role);
+
+ }else{
+
+  try{speechSynthesis.cancel();}catch(e){}
+
+ }
+
+};
+
+// =====================================================
+// VERFORMBARES GESICHT
+// =====================================================
+
+// Bisheriges Kopfmodell ausblenden.
+// Körper und Behandlungsstuhl bleiben erhalten.
+
+for(const object of head.children){
+
+ object.visible=false;
+
+}
+
+const face04=group(head);
+
+const scalp04=material(0x493428,.94);
+
+const eyebrow04=material(0x443229,.95);
+
+const faceMaterial04=material(0xd3a284,.89);
+
+const lip04=material(0xa96561,.83);
+
+const iris04=material(0x46616a,.45);
+
+const pupil04=material(0x151c20,.38);
+
+const sclera04=material(0xe5e5df,.46);
+
+const faceGeometry04=new T.SphereGeometry(
+ 1,96,72
+);
+
+const faceVertices04=
+ faceGeometry04.attributes.position;
+
+const original04=new Float32Array(
+ faceVertices04.array
+);
+
+const facialSurface04=mesh(
+ faceGeometry04,faceMaterial04,
+ 0,0,0,face04
+);
+
+function gaussian(x,y,cx,cy,sx,sy){
+
+ return Math.exp(
+  -Math.pow((x-cx)/sx,2)
+  -Math.pow((y-cy)/sy,2)
+ );
+
+}
+
+function updateFace04(){
+
+ const a=C.swell;
+
+ for(let i=0;i<faceVertices04.count;i++){
+
+  const j=i*3;
+
+  const nx=original04[j];
+
+  const ny=original04[j+1];
+
+  const nz=original04[j+2];
+
+  let x=nx*.091;
+
+  let y=ny*.126-.001;
+
+  let z=nz*.098;
+
+  const front=Math.max(0,nz);
+
+  // Unterkiefer- und Schläfenkontur
+
+  if(ny<-.28){
+
+   x*=1-.21*Math.pow(
+    (-ny-.28)/.72,1.2
+   );
+
+  }
+
+  if(ny>.22){
+
+   x*=1-.065*(ny-.22);
+
+  }
+
+  // Kinn und Untergesicht
+
+  z+=front*.020*
+   gaussian(x,y,0,-.098,.042,.033);
+
+  // Natürlichere Wangenregionen
+
+  for(const side of [-1,1]){
+
+   z+=front*.010*
+    gaussian(x,y,side*.046,-.029,.032,.035);
+
+   // Augenhöhlen
+
+   z-=front*.009*
+    gaussian(x,y,side*.032,.017,.023,.017);
+
+   // Augenbrauenbogen
+
+   z+=front*.006*
+    gaussian(x,y,side*.032,.040,.028,.011);
+
+  }
+
+  // Nasenrücken und Nasenspitze
+
+  z+=front*.014*
+   gaussian(x,y,0,.002,.012,.040);
+
+  z+=front*.022*
+   gaussian(x,y,0,-.018,.017,.018);
+
+  // Mundregion
+
+  z+=front*.013*
+   gaussian(x,y,0,-.056,.035,.019);
+
+  // Fallabhängige lokale Gesichtsdeformation
+
+  if(a){
+
+   const factor=S.worsening?1.35:1;
+
+   const distance=
+
+    Math.pow((x-a[0])/(a[3]*1.65),2)+
+
+    Math.pow((y-a[1])/(a[4]*1.55),2)+
+
+    Math.pow((z-a[2])/(a[5]*2.1),2);
+
+   const pressure=Math.exp(-distance)*factor;
+
+   x+=nx*.021*pressure;
+
+   y+=ny*.013*pressure;
+
+   z+=Math.max(.15,nz)*.021*pressure;
+
+  }
+
+  faceVertices04.setXYZ(i,x,y,z);
+
+ }
+
+ faceVertices04.needsUpdate=true;
+
+ faceGeometry04.computeVertexNormals();
+
+ faceGeometry04.computeBoundingSphere();
+
+}
+
+// Dezente synthetische Hauttextur
+
+const skinCanvas04=document.createElement("canvas");
+
+skinCanvas04.width=512;
+
+skinCanvas04.height=512;
+
+const skinContext04=skinCanvas04.getContext("2d");
+
+skinContext04.fillStyle="#ffffff";
+
+skinContext04.fillRect(0,0,512,512);
+
+for(let i=0;i<9000;i++){
+
+ skinContext04.fillStyle=
+  Math.random()>.5
+   ?"rgba(170,135,120,.035)"
+   :"rgba(210,175,150,.04)";
+
+ skinContext04.fillRect(
+  Math.random()*512,
+  Math.random()*512,
+  Math.random()*1.5+.5,
+  Math.random()*1.5+.5
+ );
+
+}
+
+const skinTexture04=new T.CanvasTexture(skinCanvas04);
+
+skinTexture04.colorSpace=T.SRGBColorSpace;
+
+faceMaterial04.map=skinTexture04;
+
+faceMaterial04.needsUpdate=true;
+
+// Haare
+
+const hairMesh04=mesh(
+
+ new T.SphereGeometry(
+  1,48,32,0,Math.PI*2,0,1.29
+ ),
+
+ scalp04,0,.010,-.008,face04
+
+);
+
+hairMesh04.scale.set(.094,.124,.102);
+
+hairMesh04.rotation.x=-.25;
+
+// Seitliche Haarpartien
+
+for(const side of [-1,1]){
+
+ ball(
+  .012,.046,.032,
+  scalp04,side*.079,.041,-.018,face04
+ );
+
+ ball(
+  .014,.026,.014,
+  faceMaterial04,side*.09,-.005,-.004,face04
+ );
+
+ ball(
+  .006,.015,.008,
+  material(0xb78270),
+  side*.098,-.006,.001,face04
+ );
+
+}
+
+// Augen, Lider und Augenbrauen
+
+const naturalEyes04=[];
+
+const brows04=[];
+
+for(const side of [-1,1]){
+
+ const e=group(face04);
+
+ e.position.set(side*.032,.016,.086);
+
+ ball(.016,.008,.0065,sclera04,0,0,0,e);
+
+ const irisGroup=group(e);
+
+ ball(.0059,.006,.0025,iris04,0,0,.006,irisGroup);
+
+ ball(.0029,.003,.0015,pupil04,0,0,.008,irisGroup);
+
+ ball(
+  .0014,.0014,.0008,
+  flat(0xf2ffff),.0017,.002,.009,irisGroup
+ );
+
+ naturalEyes04.push({e,irisGroup});
+
+ const brow=ball(
+  .021,.0028,.0035,
+  eyebrow04,side*.033,.036,.090,face04
+ );
+
+ brow.rotation.z=-side*.12;
+
+ brows04.push(brow);
+
+ ball(
+  .007,.0028,.004,
+  material(0x9a6657),
+  side*.007,-.025,.118,face04
+ );
+
+}
+
+// Mund
+
+const mouth04=ball(
+ .024,.002,.006,
+ material(0x502527),
+ 0,-.054,.099,face04
+);
+
+const upperLip04=ball(
+ .024,.004,.006,
+ lip04,0,-.049,.101,face04
+);
+
+const lowerLip04=ball(
+ .024,.0045,.006,
+ lip04,0,-.058,.100,face04
+);
+
+const teeth04=ball(
+ .019,.0035,.003,
+ material(0xe9dfcb),
+ 0,-.052,.102,face04
+);
+
+teeth04.visible=false;
+
+// Unterkiefernahe und submentale Weichgewebe
+
+const softNeck04=ball(
+ .061,.036,.064,
+ faceMaterial04,0,-.097,-.002,face04
+);
+
+const neckBase04=softNeck04.scale.clone();
+
+let nextBlink04=performance.now()+2600;
+
+let blinkStart04=-1000;
+
+function appearance04(){
+
+ faceMaterial04.color.set(
+  S.worsening?0xca9078:0xd3a284
+ );
+
+ const older=profile.age>=60;
+
+ scalp04.color.set(
+  older?0x71685f:0x46342b
+ );
+
+ eyebrow04.color.set(
+  older?0x655d56:0x443229
+ );
+
+ softNeck04.scale.copy(neckBase04);
+
+ softNeck04.position.set(0,-.097,-.002);
+
+ if(["submand","subment","perim"].includes(C.id)){
+
+  const k=S.worsening?1.35:1.15;
+
+  softNeck04.scale.multiplyScalar(k);
+
+  softNeck04.position.x=
+   C.id==="subment"?0:.015;
+
+ }
+
+ updateFace04();
+
+}
+
+function animateFace04(now){
+
+ if(now>nextBlink04){
+
+  blinkStart04=now;
+
+  nextBlink04=now+2800+Math.random()*4100;
+
+ }
+
+ const delta=now-blinkStart04;
+
+ const blink=delta>=0&&delta<155
+  ?Math.max(.05,Math.abs(delta-77)/77):1;
+
+ naturalEyes04.forEach((item,index)=>{
+
+  item.e.scale.y=
+   blink*(C.risk==="eye"&&index===1?.68:1);
+
+  item.irisGroup.position.x=
+   .0016*Math.sin(now*.0007);
+
+  item.irisGroup.position.y=
+   .0007*Math.sin(now*.0011);
+
+ });
+
+ brows04.forEach((b,i)=>{
+
+  b.rotation.z=
+   (i===0?1:-1)*(S.worsening?.28:.16);
+
+  b.position.y=.036+
+   .0012*Math.sin(now*.0013);
+
+ });
+
+ let opening=.002;
+
+ if(now<mouthUntil){
+
+  opening=.018*clamp(C.opening/45,.15,1);
+
+ }else if(now<speakingUntil){
+
+  opening=.003+
+   .0035*Math.abs(Math.sin(now*.014))+
+   .0015*Math.abs(Math.sin(now*.026));
+
+ }
+
+ mouth04.scale.y+=
+  (opening-mouth04.scale.y)*.19;
+
+ lowerLip04.position.y=-.055-mouth04.scale.y;
+
+ upperLip04.position.y=-.049+
+  mouth04.scale.y*.08;
+
+ teeth04.visible=mouth04.scale.y>.006;
+
+ head.rotation.z=
+  .012*Math.sin(now*.00075)+
+  (S.worsening?-.045:0);
+
+}
+
+// =====================================================
+// INDIVIDUELLE ANAMNESE
+// =====================================================
+
+const inquiry04={
+
+ complaint:"Aktuelle Beschwerden",
+
+ duration:"Beginn und Verlauf",
+
+ warning:"Atmung und Schlucken",
+
+ fever:"Fieber und Allgemeinzustand",
+
+ medical:"Vorerkrankungen",
+
+ medication:"Medikamente",
+
+ allergy:"Allergien",
+
+ previous:"Bisherige Behandlung"
+
+};
+
+const examination04={
+
+ extra:"Extraorale Untersuchung",
+
+ intra:"Intraorale Untersuchung",
+
+ opening:"Mundöffnung",
+
+ vital:"Vitalparameter"
+
+};
+
+const originalFindings04=findings;
+
+const originalMonitor04=drawMonitor;
+
+function response04(key){
+
+ const answers={
+
+  complaint:C.complaint,
+
+  duration:
+   profile.id==="previous"
+    ?"Seit mehreren Tagen. Trotz der bisherigen "+
+     "Behandlung ist es schlimmer geworden."
+    :"Die Schmerzen bestehen seit einigen Tagen. "+
+     "Die Schwellung habe ich gestern bemerkt.",
+
+  warning:
+   C.risk==="air"
+    ?"Das Schlucken fällt mir schwer. "+
+     "Ich bekomme im Moment aber noch Luft."
+    :C.risk==="eye"
+     ?"Das Schlucken funktioniert. "+
+      "Mein Auge fühlt sich aber geschwollen an."
+     :"Ich kann normal schlucken und bekomme gut Luft.",
+
+  fever:
+   C.temp>=38
+    ?"Ich habe mich heute fiebrig und krank gefühlt."
+    :"Ich habe kein Fieber bemerkt.",
+
+  medical:profile.medical,
+
+  medication:profile.medication,
+
+  allergy:profile.allergy,
+
+  previous:profile.previous
+
+ };
+
+ return answers[key]||originalFindings04(key);
+
+}
+
+// =====================================================
+// NEUE FALLSTEUERUNG
+// =====================================================
+
+let currentQ04=null;
+
+let answerOrder04=[];
+
+let returnPage04="history";
+
+let selectedItem04="";
+
+let page04=0;
+
+let lastAnswer04=null;
+
+let pendingNext04=null;
+
+let delay04=false;
+
+let missed04=[];
+
+let result04=null;
+
+let selectedMode04="learn";
+
+let correction04=false;
+
+let questionCount04=0;
+
+let pathway04=[];
+
+let startDelayed04=0;
+
+function setStage04(stage){
+
+ S.stage=stage;
+
+ hover=-1;
+
+ drawTablet();
+
+}
+
+function record04(key){
+
+ if(!S.completed.has(key)){
+
+  S.completed.add(key);
+
+  S.observations.push({
+
+   investigation:key,
+
+   title:inquiry04[key]||
+    examination04[key]||key,
+
+   timeSeconds:Math.round(elapsed()*10)/10
+
+  });
+
+ }
+
+}
+
+function ask04(key,parent){
+
+ record04(key);
+
+ selectedItem04=key;
+
+ returnPage04=parent;
+
+ if(inquiry04[key]){
+
+  speak(response04(key));
+
+ }
+
+ if(key==="intra"||key==="opening"){
+
+  mouthUntil=performance.now()+5500;
+
+ }
+
+ if(key==="vital"){
+
+  monitoring=true;
+
+  drawMonitor(performance.now());
+
+ }
+
+ setStage04("finding04");
+
+}
+
+function question04(title,prompt,options,reason,next){
+
+ currentQ04={title,prompt,options,reason,next};
+
+ answerOrder04=shuffled(
+  options.map((v,i)=>i)
+ );
+
+ questionCount04++;
+
+ S.questionStart=performance.now();
+
+ S.seconds=55;
+
+ setStage04("question04");
+
+}
+
+function choose04(index){
+
+ if(S.stage!=="question04"||S.pausedAt)return;
+
+ const q=currentQ04;
+
+ const correct=index===0;
+
+ const answer=index<0
+  ?"Zeit abgelaufen":q.options[index];
+
+ const log={
+
+  title:q.title,
+
+  question:q.prompt,
+
+  answer,
+
+  expected:q.options[0],
+
+  correct,
+
+  reason:q.reason,
+
+  timeout:index<0,
+
+  durationSeconds:Math.round(
+   (performance.now()-S.questionStart)/100
+  )/10
+
+ };
+
+ S.answers.push(log);
+
+ lastAnswer04=log;
+
+ pendingNext04=()=>q.next(correct,index);
+
+ if(S.mode==="learn"){
+
+  setStage04("feedback04");
+
+ }else{
+
+  pendingNext04();
+
+ }
+
+}
+
+// =====================================================
+// VERZWEIGTE ENTSCHEIDUNGEN
+// =====================================================
+
+function startDecision04(){
+
+ pathway04.push("Beginn der Entscheidungsphase");
+
+ missed04=Object.keys(inquiry04)
+  .filter(k=>!S.completed.has(k));
+
+ const relevant=[
+  "warning",
+  ...profile.important
+ ];
+
+ const missing=relevant.filter(
+  k=>!S.completed.has(k)
+ );
+
+ if(missing.length){
+
+  question04(
+
+   "Sicherheitsprüfung",
+
+   "Die bisherige Anamnese ist nicht vollständig. "+
+   "Wie gehen Sie bei einem derzeit stabilen "+
+   "Patienten weiter vor?",
+
+   [
+
+    "Sicherheitsrelevante Angaben gezielt ergänzen",
+
+    "Unbekannte Angaben als unauffällig eintragen",
+
+    "Die weitere Anamnese vollständig überspringen"
+
+   ],
+
+   "Fehlende Informationen dürfen nicht "+
+   "als negative Befunde interpretiert werden.",
+
+   (ok)=>{
+
+    if(ok){
+
+     pathway04.push(
+      "Fehlende Anamnese erkannt"
+     );
+
+    }else{
+
+     pathway04.push(
+      "Anamnese durch Sicherheitshinweis ergänzt"
+     );
+
+    }
+
+    correction04=true;
+
+    setStage04("missing04");
+
+   }
+
+  );
+
+ }else{
+
+  localization04();
+
+ }
+
+}
+
+function localization04(){
+
+ const pool=CASES.filter(
+  v=>v.id!==C.id
+ );
+
+ const difficult={
+
+  sm:"param",
+
+  param:"perim",
+
+  perim:"submand",
+
+  submand:"perim",
+
+  subl:"subment",
+
+  subment:"submand",
+
+  fc:"bukk",
+
+  bukk:"fc",
+
+  ptm:"submand",
+
+  pal:"sm"
+
+ };
+
+ const rival=pool.find(
+  v=>v.id===difficult[C.id]
+ );
+
+ const rest=shuffled(
+  pool.filter(v=>v!==rival)
+ ).slice(0,2);
+
+ question04(
+
+  "Lokalisation",
+
+  "Welche Lokalisation ist anhand "+
+  "der bisher erhobenen Befunde am plausibelsten?",
+
+  [
+   C.location,
+   rival.location,
+   ...rest.map(v=>v.location)
+  ],
+
+  C.reason,
+
+  ok=>{
+
+   if(!ok){
+
+    pathway04.push(
+     "Diagnostische Neubewertung"
+    );
+
+    setStage04("reassess04");
+
+   }else{
+
+    pathway04.push(
+     "Lokalisation erkannt"
+    );
+
+    profileQuestion04();
+
+   }
+
+  }
+
+ );
+
+}
+
+function profileQuestion04(){
+
+ question04(
+
+  "Anamnese berücksichtigen",
+
+  profile.question,
+
+  profile.options,
+
+  profile.reason,
+
+  ok=>{
+
+   if(!ok){
+
+    pathway04.push(
+     "Risikoprofil unzureichend berücksichtigt"
+    );
+
+    setStage04("riskReview04");
+
+   }else{
+
+    pathway04.push(
+     "Individuelles Risikoprofil berücksichtigt"
+    );
+
+    dangerQuestion04();
+
+   }
+
+  }
+
+ );
+
+}
+
+function dangerQuestion04(){
+
+ const risks={
+
+  local:{
+   answer:"Lokalbefund und klinischer Verlauf",
+   reason:
+    "Im vorliegenden Lehrfall sind zunächst "+
+    "keine akuten Gefahrenzeichen beschrieben."
+  },
+
+  spread:{
+   answer:"Mögliche weitere Ausbreitung",
+   reason:
+    "Die Entwicklung der Schwellung und der "+
+    "Allgemeinzustand müssen berücksichtigt werden."
+  },
+
+  air:{
+   answer:"Mögliche Atemwegsgefährdung",
+   reason:
+    "Schluckbeschwerden und tiefe Schwellungen "+
+    "sind relevante klinische Warnzeichen."
+  },
+
+  eye:{
+   answer:"Mögliche Beteiligung der Orbita",
+   reason:
+    "Augenbezogene Beschwerden erfordern eine "+
+    "besondere klinische Gefahrenbeurteilung."
+  }
+
+ };
+
+ const r=risks[C.risk];
+
+ const other=Object.keys(risks)
+  .filter(k=>k!==C.risk)
+  .map(k=>risks[k].answer);
+
+ question04(
+
+  "Gefahrenbeurteilung",
+
+  "Welcher Aspekt steht bei diesem "+
+  "simulierten Befund besonders im Vordergrund?",
+
+  [r.answer,...other],
+
+  r.reason,
+
+  ok=>{
+
+   if(!ok){
+
+    pathway04.push(
+     "Gefahrenbeurteilung nicht korrekt"
+    );
+
+   }
+
+   planning04();
+
+  }
+
+ );
+
+}
+
+function planning04(){
+
+ const elevated=
+  C.risk==="air"||
+  C.risk==="eye"||
+  profile.id==="immune"||
+  profile.id==="previous";
+
+ const title="Versorgungsplanung";
+
+ const prompt=elevated
+
+  ?"Die Befunde oder die Vorgeschichte "+
+   "weisen auf ein erhöhtes Risiko hin. "+
+   "Wie priorisieren Sie die weitere Abklärung?"
+
+  :"Wie planen Sie die weitere Versorgung "+
+   "unter Berücksichtigung der bisherigen Befunde?";
+
+ const options=elevated
+
+  ?[
+
+    "Zeitnahe fachärztliche Gefahrenbeurteilung",
+
+    "Ohne erneute Beurteilung mehrere Tage warten",
+
+    "Warnzeichen grundsätzlich nicht berücksichtigen"
+
+   ]
+
+  :[
+
+    "Zeitnahe ursachenbezogene Versorgung planen",
+
+    "Keine weitere Versorgung vorsehen",
+
+    "Nur bei langfristigen Beschwerden wiederbestellen"
+
+   ];
+
+ question04(
+
+  title,prompt,options,
+
+  "Das weitere Vorgehen muss Lokalisation, "+
+  "klinische Warnzeichen, Allgemeinzustand "+
+  "und individuelle Risiken berücksichtigen.",
+
+  ok=>{
+
+   if(ok){
+
+    pathway04.push(
+     "Zeitnahe weitere Versorgung vorgesehen"
+    );
+
+    delay04=false;
+
+    followUp04();
+
+   }else{
+
+    pathway04.push(
+     "Verzögerung der weiteren Versorgung"
+    );
+
+    delay04=true;
+
+    followUp04();
+
+   }
+
+  }
+
+ );
+
+}
+
+function followUp04(){
+
+ if(delay04){
+
+  S.worsening=true;
+
+  appearance04();
+
+  drawClock();
+
+  drawMonitor(performance.now());
+
+  pathway04.push(
+   "Simulierte Wiedervorstellung"
+  );
+
+  startDelayed04=performance.now();
+
+  setStage04("worse04");
+
+  speak(
+   "Es ist seit gestern deutlich schlimmer geworden. "+
+   "Ich mache mir inzwischen wirklich Sorgen."
+  );
+
+ }else{
+
+  pathway04.push(
+   "Übergabe zur weiteren Versorgung"
+  );
+
+  setStage04("handover04");
+
+ }
+
+}
+
+function emergencyQuestion04(){
+
+ const high=C.risk==="air"||C.risk==="eye";
+
+ question04(
+
+  "Erneute Gefahrenbeurteilung",
+
+  high
+
+   ?"Der Patient hat neue ernsthafte Warnzeichen. "+
+    "Was hat jetzt Priorität?"
+
+   :"Der Patient ist mit deutlich "+
+    "verschlechtertem Befund zurückgekehrt. "+
+    "Wie reagieren Sie?",
+
+  [
+
+   high
+    ?"Unverzüglich Notfallbeurteilung veranlassen"
+    :"Erneute zeitnahe Gesamtbeurteilung",
+
+   "Keine erneute Untersuchung erforderlich",
+
+   "Den Patienten ohne Beurteilung wegschicken"
+
+  ],
+
+  "Neue oder zunehmende Warnzeichen dürfen "+
+  "nicht anhand des bisherigen Befundes "+
+  "als unbedenklich bewertet werden.",
+
+  ok=>{
+
+   pathway04.push(
+    ok
+     ?"Wiedervorstellung angemessen erkannt"
+     :"Weitere Gefahrenbeurteilung versäumt"
+   );
+
+   finish04();
+
+  }
+
+ );
+
+}
+
+function handoverQuestion04(){
+
+ const relevant=profile.id==="healthy"
+
+  ?"Welche Informationen gehören in die "+
+   "abschließende klinische Dokumentation?"
+
+  :"Welche Information darf bei der "+
+   "Weitergabe des Patientenfalls nicht fehlen?";
+
+ question04(
+
+  "Dokumentation und Übergabe",
+
+  relevant,
+
+  [
+
+   "Befunde, Risikoprofil und offene Fragen",
+
+   "Ausschließlich das Alter des Patienten",
+
+   "Nur die vermutete Lokalisation"
+
+  ],
+
+  "Eine strukturierte Übergabe enthält die "+
+  "relevanten Untersuchungsbefunde, "+
+  "individuellen Risiken und offenen Fragen.",
+
+  ok=>{
+
+   pathway04.push(
+    ok
+     ?"Strukturierte Übergabe"
+     :"Unvollständige Übergabe"
+   );
+
+   finish04();
+
+  }
+
+ );
+
+}
+
+// =====================================================
+// ERGEBNIS UND DEBRIEFING
+// =====================================================
+
+function finish04(){
+
+ S.finished=performance.now();
+
+ page04=0;
+
+ result04={
+
+  version:VERSION,
+
+  session:S.id,
+
+  caseId:C.id,
+
+  diagnosis:C.name,
+
+  profile:profile.id,
+
+  profileName:profile.title,
+
+  mode:S.mode,
+
+  durationSeconds:Math.round(elapsed()*10)/10,
+
+  investigations:[...S.observations],
+
+  initiallyMissedHistory:missed04,
+
+  missedInvestigations:[
+   ...Object.keys(inquiry04),
+   ...Object.keys(examination04)
+  ].filter(k=>!S.completed.has(k)),
+
+  decisions:[...S.answers],
+
+  clinicalPath:[...pathway04],
+
+  numberCorrect:S.answers.filter(
+   a=>a.correct
+  ).length,
+
+  numberTotal:S.answers.length,
+
+  simulatedDelay:delay04,
+
+  simulatedWorsening:S.worsening,
+
+  medicallyValidated:false
+
+ };
+
+ lastResult=result04;
+
+ $("export").disabled=false;
+
+ setStage04("review04");
+
+}
+
+function export04(){
+
+ if(!result04)return;
+
+ if(renderer.xr.isPresenting){
+
+  setStage04("export04");
+
+  return;
+
+ }
+
+ const blob=new Blob(
+  [JSON.stringify(result04,null,2)],
+  {type:"application/json"}
+ );
+
+ const url=URL.createObjectURL(blob);
+
+ const a=document.createElement("a");
+
+ a.href=url;
+
+ a.download=
+  "Virtuelle-Zahnmedizin-04-"+S.id+".json";
+
+ document.body.appendChild(a);
+
+ a.click();
+
+ a.remove();
+
+ setTimeout(()=>URL.revokeObjectURL(url),2000);
+
+}
+
+downloadResult=export04;
+
+$("export").onclick=export04;
+
+// =====================================================
+// TABLET
+// =====================================================
+
+drawTablet=function(){
+
+ const x=tab.ctx;
+
+ const title=tabletTitle;
+
+ const btn=tabletButton;
+
+ const tx=(s,y,size=32,color=colors.ink)=>
+  wrap(x,s,42,y,866,size,color);
+
+ if(S.stage==="history"){
+
+  title(
+   "Patientenakte",
+   "Herr K. · "+profile.age+" Jahre · Notdienst"
+  );
+
+  text(
+   x,"Patientengespräch",
+   42,319,31,colors.muted,600
+  );
+
+  const a=Object.keys(inquiry04)
+   .filter(k=>S.completed.has(k)).length;
+
+  const b=Object.keys(examination04)
+   .filter(k=>S.completed.has(k)).length;
+
+  btn(
+   "Anamnese · "+a+" / 8",
+   363,
+   ()=>setStage04("anam04")
+  );
+
+  btn(
+   "Untersuchung · "+b+" / 4",
+   476,
+   ()=>setStage04("exam04")
+  );
+
+  btn(
+   "Befunde nachlesen",
+   589,
+   ()=>setStage04("notes04")
+  );
+
+  btn(
+   "Klinische Entscheidung",
+   740,
+   startDecision04,
+   {primary:true,height:110}
+  );
+
+  tx(
+   "Die Reihenfolge der Untersuchung "+
+   "können Sie selbst bestimmen.",
+   953,29,colors.muted
+  );
+
+  text(
+   x,
+   S.mode==="learn"
+    ?"Lernmodus"
+    :"Entscheidungszeit: 55 Sekunden",
+   42,1140,26,colors.muted
+  );
+
+ }else if(S.stage==="anam04"){
+
+  title(
+   "Patientengespräch",
+   "Wählen Sie die Fragen aus."
+  );
+
+  Object.entries(inquiry04).forEach(([k,label],i)=>{
+
+   btn(
+    label,
+    278+i*103,
+    ()=>ask04(k,"anam04"),
+    {
+     done:S.completed.has(k),
+     height:87,
+     size:31
+    }
+   );
+
+  });
+
+  btn(
+   "Zur Patientenakte",1116,
+   ()=>setStage04("history"),
+   {height:80,primary:true}
+  );
+
+ }else if(S.stage==="exam04"){
+
+  title(
+   "Klinische Untersuchung",
+   "Einzelne Befunde erheben"
+  );
+
+  Object.entries(examination04)
+   .forEach(([k,label],i)=>{
+
+    btn(
+     label,300+i*130,
+     ()=>ask04(k,"exam04"),
+     {done:S.completed.has(k)}
+    );
+
+   });
+
+  btn(
+   "Zur Patientenakte",1050,
+   ()=>setStage04("history"),
+   {primary:true}
+  );
+
+ }else if(S.stage==="finding04"){
+
+  title(
+   inquiry04[selectedItem04]||
+    examination04[selectedItem04],
+   "Dokumentierter Befund"
+  );
+
+  tx(
+   response04(selectedItem04),
+   340,39
+  );
+
+  text(
+   x,"✓ In Patientenakte gespeichert",
+   42,855,31,colors.green,600
+  );
+
+  btn(
+   "Zurück",
+   1040,
+   ()=>setStage04(returnPage04),
+   {primary:true}
+  );
+
+ }else if(S.stage==="notes04"){
+
+  title(
+   "Befundübersicht",
+   "Dokumentierte Untersuchungsbereiche"
+  );
+
+  const done=[...S.completed];
+
+  if(!done.length){
+
+   tx("Es wurden noch keine Befunde erhoben.",340);
+
+  }
+
+  done.forEach((k,i)=>{
+
+   const label=inquiry04[k]||examination04[k];
+
+   btn(
+    label,
+    267+i*70,
+    ()=>ask04(k,"notes04"),
+    {height:60,size:27}
+   );
+
+  });
+
+  btn(
+   "Zurück",1122,
+   ()=>setStage04("history"),
+   {height:74,primary:true}
+  );
+
+ }else if(S.stage==="missing04"){
+
+  title(
+   "Anamnese ergänzen",
+   "Sicherheitsrelevante Angaben fehlen"
+  );
+
+  const relevant=[
+   "warning",
+   ...profile.important
+  ];
+
+  const missing=[...new Set(relevant)]
+   .filter(k=>!S.completed.has(k));
+
+  tx(
+   "Folgende Angaben müssen im "+
+   "vorliegenden Lehrfall geklärt werden:",
+   315,33
+  );
+
+  missing.forEach((k,i)=>{
+
+   btn(
+    inquiry04[k],
+    475+i*113,
+    ()=>ask04(k,"missing04")
+   );
+
+  });
+
+  if(!missing.length){
+
+   tx(
+    "Alle erforderlichen Angaben wurden ergänzt.",
+    520,35,colors.green
+   );
+
+   btn(
+    "Weiter zur Lokalisation",
+    1000,
+    localization04,
+    {primary:true}
+   );
+
+  }
+
+ }else if(S.stage==="question04"){
+
+  title(
+   currentQ04.title,
+   "Klinische Entscheidung "+questionCount04
+  );
+
+  if(S.mode!=="learn"){
+
+   x.fillStyle="#d7e4e7";
+
+   x.fillRect(42,266,760,14);
+
+   x.fillStyle=S.seconds<12
+    ?colors.red:colors.accent;
+
+   x.fillRect(42,266,760*S.seconds/55,14);
+
+   text(
+    x,S.seconds+" s",
+    828,284,27,colors.ink
+   );
+
+  }
+
+  const y=tx(
+   currentQ04.prompt,347,35
+  );
+
+  answerOrder04.forEach((idx,i)=>{
+
+   btn(
+    currentQ04.options[idx],
+    y+35+i*133,
+    ()=>choose04(idx),
+    {height:111,size:31}
+   );
+
+  });
+
+ }else if(S.stage==="feedback04"){
+
+  const a=lastAnswer04;
+
+  title("Lernrückmeldung",a.title);
+
+  text(
+   x,a.correct?"✓ Richtig":"✗ Noch nicht richtig",
+   42,320,39,
+   a.correct?colors.green:colors.red,700
+  );
+
+  let y=tx(
+   "Ihre Antwort: "+a.answer,415,32
+  );
+
+  y=tx(
+   "Erwartete Antwort: "+a.expected,
+   y+37,32,colors.accent
+  );
+
+  tx(a.reason,y+45,31);
+
+  btn(
+   "Weiter",1060,
+   ()=>pendingNext04(),
+   {primary:true}
+  );
+
+ }else if(S.stage==="reassess04"){
+
+  title(
+   "Erneute Untersuchung",
+   "Diagnostische Neubewertung"
+  );
+
+  tx(
+   "Die bisherige Zuordnung ist nicht "+
+   "mit allen simulierten Befunden vereinbar.",
+   325,35
+  );
+
+  tx(
+   C.extra+" "+C.intra,
+   553,33
+  );
+
+  btn(
+   "Befund erneut beurteilt",
+   1040,profileQuestion04,
+   {primary:true}
+  );
+
+ }else if(S.stage==="riskReview04"){
+
+  title(
+   "Anamnestische Besonderheit",
+   "Risikoprofil überprüfen"
+  );
+
+  tx(
+   profile.medical+" "+
+   profile.medication+" "+
+   profile.allergy,
+   330,33
+  );
+
+  tx(
+   "Berücksichtigen Sie diese Angaben "+
+   "bei der weiteren Planung.",
+   815,32,colors.accent
+  );
+
+  btn(
+   "Weitere Gefahrenbeurteilung",
+   1050,dangerQuestion04,
+   {primary:true}
+  );
+
+ }else if(S.stage==="worse04"){
+
+  title(
+   "Am nächsten Morgen",
+   "Erneute Patientenvorstellung"
+  );
+
+  tx(
+   C.later,325,37,colors.red
+  );
+
+  const v=vitals();
+
+  tx(
+   "Temperatur: "+
+   v.temp.toFixed(1).replace(".",",")+
+   " °C. Herzfrequenz: "+
+   v.hr+"/min.",
+   670,33
+  );
+
+  btn(
+   "Patient erneut beurteilen",
+   1040,emergencyQuestion04,
+   {primary:true}
+  );
+
+ }else if(S.stage==="handover04"){
+
+  title(
+   "Weitere Versorgung",
+   "Klinische Übergabe"
+  );
+
+  tx(
+   "Sie haben die weitere Versorgung "+
+   "des Patienten veranlasst. Die übernehmende "+
+   "Kollegin bittet um eine strukturierte Übergabe.",
+   345,36
+  );
+
+  tx(
+   "Anamneseprofil: "+profile.title,
+   735,33,colors.accent
+  );
+
+  btn(
+   "Übergabe vorbereiten",
+   1040,handoverQuestion04,
+   {primary:true}
+  );
+
+ }else if(S.stage==="review04"){
+
+  const max=S.answers.length+1;
+
+  title(
+   "Fallauswertung",
+   "Seite "+(page04+1)+" von "+(max+1)
+  );
+
+  if(page04===0){
+
+   let y=tx(
+    C.name,317,38,colors.accent
+   );
+
+   y=tx(
+    profile.title,y+14,31
+   );
+
+   const lines=[
+
+    "Bearbeitungszeit: "+duration(elapsed()),
+
+    "Befundbereiche: "+S.completed.size+" / 12",
+
+    "Entscheidungen richtig: "+
+     result04.numberCorrect+
+     " / "+result04.numberTotal,
+
+    "Zunächst ausgelassene Fragen: "+
+     missed04.length,
+
+    delay04
+     ?"Simulierte Wiedervorstellung"
+     :"Weitere Versorgung veranlasst"
+
+   ];
+
+   lines.forEach((s,i)=>{
+
+    text(
+     x,s,42,y+68+i*57,
+     28,colors.ink
+    );
+
+   });
+
+  }else if(page04===max){
+
+   text(
+    x,"Ihr klinischer Verlauf",
+    42,303,34,colors.accent,600
+   );
+
+   let y=366;
+
+   for(const entry of pathway04){
+
+    y=tx("• "+entry,y,26)+10;
+
+   }
+
+  }else{
+
+   const a=S.answers[page04-1];
+
+   text(
+    x,a.correct?"✓ Richtig":"✗ Fehler",
+    42,308,37,
+    a.correct?colors.green:colors.red,700
+   );
+
+   let y=tx(a.title,380,33);
+
+   y=tx(
+    "Ihre Wahl: "+a.answer,
+    y+18,29
+   );
+
+   y=tx(
+    "Erwartet: "+a.expected,
+    y+18,29,colors.accent
+   );
+
+   tx(a.reason,y+28,28);
+
+  }
+
+  btn(
+   "Zurück",907,
+   ()=>{
+
+    page04=Math.max(0,page04-1);
+
+    drawTablet();
+
+   },
+   {width:426,left:37,height:85}
+  );
+
+  btn(
+   "Weiter",907,
+   ()=>{
+
+    page04=Math.min(max,page04+1);
+
+    drawTablet();
+
+   },
+   {width:426,left:496,height:85}
+  );
+
+  btn(
+   "Ergebnis exportieren",
+   1009,export04,
+   {height:80,size:28}
+  );
+
+  btn(
+   "Neuer Patientenfall",
+   1104,resetCase,
+   {height:85,size:29,primary:true}
+  );
+
+ }else if(S.stage==="export04"){
+
+  title("Ergebnisexport","Sitzung "+S.id);
+
+  tx(
+   "Der Export erfolgt über den "+
+   "Desktopmodus dieser Browserseite.",
+   345,35
+  );
+
+  btn(
+   "Zurück",
+   1040,
+   ()=>setStage04("review04")
+  );
+
+ }
+
+ tabletFooter();
+
+};
+
+// =====================================================
+// NEUER FALLSTART
+// =====================================================
+
+resetCase=function(){
+
+ const selected=$("caseSelect").value;
+
+ C=CASES.find(c=>c.id===selected)||
+  CASES[Math.floor(Math.random()*CASES.length)];
+
+ const requested=$("profile04").value;
+
+ const plausible=profiles.filter(p=>{
+
+  if(C.id==="ptm"&&p.age>65)return false;
+
+  return true;
+
+ });
+
+ profile=profiles.find(p=>p.id===requested)||
+  plausible[Math.floor(Math.random()*plausible.length)];
+
+ S={
+
+  stage:"history",
+
+  mode:$("mode").value,
+
+  completed:new Set(),
+
+  observations:[],
+
+  answers:[],
+
+  questions:[],
+
+  worsening:false,
+
+  started:performance.now(),
+
+  finished:0,
+
+  question:0,
+
+  order:[],
+
+  page:0,
+
+  seconds:55,
+
+  questionStart:0,
+
+  finding:"",
+
+  pausedAt:0,
+
+  id:"VZ04-"+Math.random()
+   .toString(36).slice(2,10).toUpperCase()
+
+ };
+
+ questionCount04=0;
+
+ page04=0;
+
+ currentQ04=null;
+
+ result04=null;
+
+ lastResult=null;
+
+ delay04=false;
+
+ missed04=[];
+
+ pathway04=[];
+
+ correction04=false;
+
+ monitoring=false;
+
+ mouthUntil=0;
+
+ speakingUntil=0;
+
+ subtitleUntil=0;
+
+ lastBeep=0;
+
+ hover=-1;
+
+ $("export").disabled=true;
+
+ subtitles.plane.visible=false;
+
+ try{speechSynthesis.cancel();}catch(e){}
+
+ appearance04();
+
+ drawTablet();
+
+ drawMonitor(performance.now());
+
+ drawClock();
+
+};
+
+// =====================================================
+// ZEITÜBERWACHUNG
+// =====================================================
+
+updateTimer=function(now){
+
+ if(!active||S.pausedAt)return;
+
+ if(S.stage!=="question04")return;
+
+ if(S.mode==="learn")return;
+
+ const remaining=Math.max(
+  0,55-(now-S.questionStart)/1000
+ );
+
+ const seconds=Math.ceil(remaining);
+
+ if(seconds!==S.seconds){
+
+  S.seconds=seconds;
+
+  drawTablet();
+
+ }
+
+ if(remaining<=0){
+
+  choose04(-1);
+
+ }
+
+};
+
+resumeSimulation=function(){
+
+ if(!S.pausedAt)return;
+
+ const delay=performance.now()-S.pausedAt;
+
+ S.started+=delay;
+
+ if(S.stage==="question04"){
+
+  S.questionStart+=delay;
+
+ }
+
+ S.pausedAt=0;
+
+};
+
+// =====================================================
+// ANIMATION UND START
+// =====================================================
+
+const previousRender04=scene.onBeforeRender;
+
+scene.onBeforeRender=function(...args){
+
+ if(typeof previousRender04==="function"){
+
+  previousRender04.apply(this,args);
+
+ }
+
+ animateFace04(performance.now());
+
+ face04.updateMatrixWorld(true);
+
+};
+
+resetCase();
+
+refreshVoices();
+
+report(
+ "✓ Version 0.4 geladen\n"+
+ "✓ Verformbares Gesichtsmodell\n"+
+ "✓ 10 Lokalisationen\n"+
+ "✓ 8 Anamneseprofile\n"+
+ "✓ Dynamische Fallsteuerung\n"+
+ "✓ Virtuelles Tablet"
+);
+
+}
+
+// =====================================================
+// VERSION 0.3 AUS DEMSELBEN GITHUB-VERZEICHNIS LADEN
+// =====================================================
+
+async function start04(){
+
+ const url=new URL(
+  "./version03.html",
+  location.href
+ );
+
+ if(url.origin!==location.origin){
+
+  throw new Error(
+   "Die Basisversion muss im selben Projekt liegen."
+  );
+
+ }
+
+ const response=await fetch(url,{
+  cache:"no-store"
+ });
+
+ if(!response.ok){
+
+  throw new Error(
+   "version03.html konnte nicht geladen werden. "+
+   "HTTP-Status: "+response.status
+  );
+
+ }
+
+ const source=await response.text();
+
+ const parsed=new DOMParser()
+  .parseFromString(source,"text/html");
+
+ const originalModule=parsed.querySelector(
+  'script[type="module"]'
+ );
+
+ if(!originalModule){
+
+  throw new Error(
+   "Das JavaScript-Modul aus Version 0.3 fehlt."
+  );
+
+ }
+
+ const sourceCode=originalModule.textContent;
+
+ const required=[
+
+  "const CASES=",
+
+  "function drawTablet()",
+
+  "function resetCase()",
+
+  "function updateTimer(now)",
+
+  "function resumeSimulation()",
+
+  "const head=group(patient)"
+
+ ];
+
+ for(const marker of required){
+
+  if(!sourceCode.includes(marker)){
+
+   throw new Error(
+    "Abweichende Basisversion. "+
+    "Erwartete Komponente fehlt: "+marker
+   );
+
+  }
+
+ }
+
+ // Design der funktionierenden Version übernehmen
+
+ for(const oldStyle of parsed.head.querySelectorAll("style")){
+
+  const style=document.createElement("style");
+
+  style.textContent=oldStyle.textContent;
+
+  document.head.appendChild(style);
+
+ }
+
+ const fragment=document.createDocumentFragment();
+
+ for(const node of Array.from(parsed.body.children)){
+
+  if(node.tagName==="SCRIPT")continue;
+
+  fragment.appendChild(
+   document.importNode(node,true)
+  );
+
+ }
+
+ document.body.replaceChildren(fragment);
+
+ const module=document.createElement("script");
+
+ module.type="module";
+
+ module.textContent=
+  sourceCode+
+  "\n\n;("+
+  installVersion04.toString()+
+  ")();\n";
+
+ document.body.appendChild(module);
+
+}
+
+start04().catch(e=>{
+
+ window.showError(e.message);
+
+});
+
+</script>
+
+</body>
+</html>
