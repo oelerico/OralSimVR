@@ -1,0 +1,2427 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport"
+ content="width=device-width,initial-scale=1">
+<title>Virtuelle Zahnmedizin – 0.2</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;overflow:hidden;
+ font-family:Inter,system-ui,Arial,sans-serif;
+ background:#142e39;color:#17313c
+}
+#scene{
+ position:fixed;inset:0;
+ width:100%;height:100%;
+ touch-action:none
+}
+#intro{
+ position:fixed;inset:0;display:grid;
+ place-items:center;padding:20px;
+ overflow:auto;
+ background:linear-gradient(115deg,
+ rgba(10,32,43,.88),rgba(10,32,43,.18))
+}
+.card{
+ width:min(540px,100%);
+ background:#f8fbfc;border-radius:22px;
+ padding:34px;
+ box-shadow:0 22px 80px #071b2444
+}
+.brand{
+ font-size:12px;
+ color:#08777a;
+ letter-spacing:2px;
+ font-weight:750
+}
+h1{
+ font-size:clamp(29px,5vw,42px);
+ line-height:1.08;
+ margin:16px 0 8px;
+ letter-spacing:-1.4px
+}
+p{
+ font-size:15px;
+ line-height:1.55;
+ color:#526d78
+}
+.module{
+ background:#e6f0f1;
+ padding:18px;border-radius:14px;
+ margin:22px 0
+}
+.module strong{
+ display:block;
+ font-size:21px;
+ margin:6px 0
+}
+small{
+ font-size:12px;
+ color:#54717a
+}
+button{
+ background:white;
+ color:#096b72;
+ border:1px solid #096b72;
+ border-radius:10px;
+ min-height:46px;
+ padding:11px 18px;
+ font:600 14px system-ui;
+ cursor:pointer
+}
+button.primary{
+ background:#096b72;color:white
+}
+button:disabled{
+ opacity:.45;cursor:default
+}
+button:hover:not(:disabled){
+ filter:brightness(.94)
+}
+.actions{
+ display:flex;gap:10px;
+ flex-wrap:wrap;margin-top:20px
+}
+.actions button{flex:1}
+label{
+ display:flex;gap:8px;
+ align-items:center;margin:10px 0;
+ font-size:14px
+}
+input{accent-color:#096b72}
+#diagnostic{
+ margin-top:18px;padding:12px;
+ border-radius:8px;
+ background:#e4ecef;
+ font-size:12px;
+ white-space:pre-wrap;
+ overflow-wrap:anywhere
+}
+#bar{
+ display:none;position:fixed;
+ left:14px;right:14px;top:14px;
+ justify-content:space-between;
+ align-items:center;
+ pointer-events:none
+}
+#bar>*{pointer-events:auto}
+.badge{
+ background:#102b38ed;color:white;
+ padding:13px 18px;
+ border-radius:12px;
+ font-size:13px
+}
+#help{
+ display:none;position:fixed;
+ bottom:14px;left:50%;
+ transform:translateX(-50%);
+ background:#102b38ed;color:white;
+ border-radius:10px;
+ padding:12px 17px;
+ font-size:12px;
+ text-align:center;
+ width:max-content;max-width:95%;
+ pointer-events:none
+}
+#error{
+ display:none;position:fixed;
+ left:12px;right:12px;bottom:12px;
+ background:#7b2430;color:white;
+ padding:14px;border-radius:8px;
+ white-space:pre-wrap;
+ overflow-wrap:anywhere;
+ z-index:10
+}
+</style>
+</head>
+
+<body>
+
+<canvas id="scene"></canvas>
+
+<div id="bar">
+ <div class="badge">
+  Virtuelle Zahnmedizin · Version 0.2
+ </div>
+ <button id="exit">Hauptmenü</button>
+</div>
+
+<div id="help">
+ Ziehen: Umsehen · Klicken: Auswählen ·
+ Shift + Ziehen: Tablet · WASD: Bewegen ·
+ R: Position · T: Tablet
+</div>
+
+<div id="intro">
+ <div class="card">
+
+  <div class="brand">
+   INTERAKTIVE KLINISCHE LEHRE
+  </div>
+
+  <h1>Virtuelle Zahnmedizin</h1>
+
+  <p>Ihr virtueller Behandlungsraum.</p>
+
+  <div class="module">
+   <small>MODUL 01 · ORALCHIRURGIE</small>
+   <strong>Odontogene Abszesse</strong>
+   <p>
+    Zahnärztlicher Notdienst, Samstagabend.
+    Ein Patient stellt sich mit einer
+    schmerzhaften Schwellung vor.
+   </p>
+  </div>
+
+  <label>
+   <input type="checkbox" id="voice" checked>
+   Deutsche Sprachausgabe
+  </label>
+
+  <label>
+   <input type="checkbox" id="sound" checked>
+   Monitorgeräusche
+  </label>
+
+  <div class="actions">
+   <button class="primary" id="vr" disabled>
+    VR wird geprüft …
+   </button>
+   <button id="desktop" disabled>
+    Am Bildschirm starten
+   </button>
+  </div>
+
+  <div id="diagnostic">System wird geladen …</div>
+
+  <p><small>
+   Version 0.2 · Technischer Forschungsprototyp<br>
+   Fiktiver Patientenfall.
+   Noch nicht fachlich freigegeben.
+  </small></p>
+
+ </div>
+</div>
+
+<div id="error"></div>
+
+<script>
+window.showError=function(message){
+ const el=document.getElementById("error");
+ el.style.display="block";
+ el.textContent="Technischer Fehler: "+message;
+};
+window.addEventListener("error",e=>{
+ if(e.message)showError(e.message);
+});
+window.addEventListener("unhandledrejection",e=>{
+ showError(String(e.reason));
+});
+</script>
+
+<script type="importmap">
+{
+ "imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+ }
+}
+</script>
+
+<script type="module">
+
+const $=id=>document.getElementById(id);
+
+const report=t=>{
+ $("diagnostic").textContent=t;
+};
+
+let T;
+
+try{
+ T=await import("three");
+}catch(e){
+ report(
+  "Three.js konnte nicht geladen werden.\n"+
+  "Bitte Internetverbindung oder CDN-Zugriff prüfen."
+ );
+ throw e;
+}
+
+report("✓ Grafikbibliothek geladen\n3D-Raum wird erstellt …");
+
+// -------------------------------------
+// Grundsystem
+// -------------------------------------
+
+const scene=new T.Scene();
+
+scene.background=new T.Color(0xaebec4);
+
+const renderer=new T.WebGLRenderer({
+ canvas:$("scene"),
+ antialias:true,
+ powerPreference:"high-performance"
+});
+
+renderer.setPixelRatio(
+ Math.min(window.devicePixelRatio,1.5)
+);
+
+renderer.setSize(innerWidth,innerHeight,false);
+
+renderer.outputColorSpace=T.SRGBColorSpace;
+renderer.toneMapping=T.ACESFilmicToneMapping;
+renderer.toneMappingExposure=.98;
+
+renderer.xr.enabled=true;
+renderer.xr.setReferenceSpaceType("local-floor");
+renderer.xr.setFramebufferScaleFactor(1);
+
+const camera=new T.PerspectiveCamera(
+ 70,innerWidth/innerHeight,.025,60
+);
+
+camera.rotation.order="YXZ";
+
+const rig=new T.Group();
+
+scene.add(rig);
+rig.add(camera);
+
+const clock=new T.Clock();
+
+const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
+
+let yaw=0;
+let pitch=-.1;
+let active=false;
+let monitoring=false;
+let speakingUntil=0;
+let mouthUntil=0;
+let audio=null;
+let currentSession=null;
+let tabletHeld=false;
+let tabletHand=null;
+let currentPage="home";
+
+const completed=new Set();
+
+function resetView(){
+ rig.position.set(0,0,0);
+ camera.position.set(0,1.59,.32);
+ yaw=0;
+ pitch=-.1;
+ camera.rotation.set(pitch,yaw,0);
+}
+
+resetView();
+
+// -------------------------------------
+// Materialien
+// -------------------------------------
+
+function material(color,roughness=.75,metalness=0){
+ return new T.MeshStandardMaterial({
+  color,roughness,metalness
+ });
+}
+
+function flat(color){
+ return new T.MeshBasicMaterial({
+  color,toneMapped:false
+ });
+}
+
+const white=material(0xe4eaeb);
+const wall=material(0xd0dbde);
+const dark=material(0x203b48);
+const teal=material(0x17656c);
+const steel=material(0x92a3aa,.32,.52);
+const charcoal=material(0x43565d);
+const soft=material(0x216d73,.88);
+const skin=material(0xd5a281,.9);
+const hair=material(0x46352a,.95);
+const shirt=material(0x567583,.9);
+const jeans=material(0x364957);
+const scrubs=material(0x397c83);
+const rubber=material(0x24343a);
+const lampWhite=flat(0xf1f8f6);
+
+function group(parent=scene){
+ const g=new T.Group();
+ parent.add(g);
+ return g;
+}
+
+function mesh(geo,mat,x,y,z,parent=scene){
+ const m=new T.Mesh(geo,mat);
+ m.position.set(x,y,z);
+ parent.add(m);
+ return m;
+}
+
+function box(w,h,d,m,x,y,z,p=scene){
+ return mesh(
+  new T.BoxGeometry(w,h,d),
+  m,x,y,z,p
+ );
+}
+
+function ball(xr,yr,zr,m,x,y,z,p=scene){
+ const a=mesh(
+  new T.SphereGeometry(1,24,16),
+  m,x,y,z,p
+ );
+ a.scale.set(xr,yr,zr);
+ return a;
+}
+
+function cyl(r1,r2,h,m,x,y,z,p=scene){
+ return mesh(
+  new T.CylinderGeometry(r1,r2,h,24),
+  m,x,y,z,p
+ );
+}
+
+function rod(a,b,r,m,p=scene){
+ const start=V(...a);
+ const end=V(...b);
+ const axis=end.clone().sub(start);
+ const mid=start.clone().lerp(end,.5);
+ const o=cyl(
+  r,r,axis.length(),m,
+  mid.x,mid.y,mid.z,p
+ );
+ o.quaternion.setFromUnitVectors(
+  V(0,1,0),axis.normalize()
+ );
+ return o;
+}
+
+function rounded(w,h,d,r,m,x,y,z,p=scene){
+
+ const s=new T.Shape();
+ const a=-w/2,b=-h/2;
+
+ s.moveTo(a+r,b);
+ s.lineTo(a+w-r,b);
+ s.quadraticCurveTo(a+w,b,a+w,b+r);
+ s.lineTo(a+w,b+h-r);
+ s.quadraticCurveTo(a+w,b+h,a+w-r,b+h);
+ s.lineTo(a+r,b+h);
+ s.quadraticCurveTo(a,b+h,a,b+h-r);
+ s.lineTo(a,b+r);
+ s.quadraticCurveTo(a,b,a+r,b);
+
+ const geo=new T.ExtrudeGeometry(s,{
+  depth:d,
+  bevelEnabled:true,
+  bevelSegments:3,
+  bevelSize:Math.min(.008,r*.18),
+  bevelThickness:.005,
+  curveSegments:6
+ });
+
+ geo.translate(0,0,-d/2);
+
+ return mesh(geo,m,x,y,z,p);
+}
+
+// -------------------------------------
+// Beleuchtung
+// -------------------------------------
+
+scene.add(
+ new T.HemisphereLight(
+  0xfff9ec,0x7d939e,1.1
+ )
+);
+
+const keyLight=new T.DirectionalLight(
+ 0xfff6ec,1.55
+);
+
+keyLight.position.set(-4,6,2);
+
+scene.add(keyLight);
+
+const fillLight=new T.DirectionalLight(
+ 0xe3f2ff,.45
+);
+
+fillLight.position.set(3,2,-2);
+
+scene.add(fillLight);
+
+// -------------------------------------
+// Boden mit dezenter Materialstruktur
+// -------------------------------------
+
+function floorTexture(){
+
+ const c=document.createElement("canvas");
+ c.width=c.height=512;
+ const x=c.getContext("2d");
+
+ x.fillStyle="#a8b7bc";
+ x.fillRect(0,0,512,512);
+
+ let seed=12;
+
+ function random(){
+  seed=(seed*16807)%2147483647;
+  return seed/2147483647;
+ }
+
+ for(let i=0;i<19000;i++){
+
+  const light=random()>.5;
+
+  x.fillStyle=light
+   ?"rgba(255,255,255,.08)"
+   :"rgba(41,64,71,.045)";
+
+  x.fillRect(
+   random()*512,
+   random()*512,
+   random()*2+.5,
+   random()*2+.5
+  );
+
+ }
+
+ x.strokeStyle="rgba(48,73,81,.22)";
+ x.lineWidth=2;
+ x.strokeRect(0,0,512,512);
+
+ const tex=new T.CanvasTexture(c);
+
+ tex.colorSpace=T.SRGBColorSpace;
+ tex.wrapS=tex.wrapT=T.RepeatWrapping;
+ tex.repeat.set(5,5);
+ tex.anisotropy=4;
+
+ return tex;
+}
+
+const floorMaterial=new T.MeshStandardMaterial({
+ map:floorTexture(),
+ roughness:.9
+});
+
+const floor=mesh(
+ new T.PlaneGeometry(8,8),
+ floorMaterial,0,0,-1
+);
+
+floor.rotation.x=-Math.PI/2;
+
+// Kontaktschatten
+
+function contactShadow(x,z,w,d,opacity=.32){
+
+ const c=document.createElement("canvas");
+ c.width=c.height=128;
+
+ const q=c.getContext("2d");
+
+ const g=q.createRadialGradient(
+  64,64,0,64,64,64
+ );
+
+ g.addColorStop(0,`rgba(12,28,35,${opacity})`);
+ g.addColorStop(.48,`rgba(12,28,35,${opacity*.65})`);
+ g.addColorStop(1,"rgba(12,28,35,0)");
+
+ q.fillStyle=g;
+ q.fillRect(0,0,128,128);
+
+ const s=mesh(
+  new T.PlaneGeometry(w,d),
+  new T.MeshBasicMaterial({
+   map:new T.CanvasTexture(c),
+   transparent:true,
+   depthWrite:false
+  }),
+  x,.003,z
+ );
+
+ s.rotation.x=-Math.PI/2;
+}
+
+contactShadow(0,-1.7,1.75,2.6,.49);
+contactShadow(-1.4,-2.05,1.0,.65,.36);
+contactShadow(1.3,-1.8,.9,.85,.28);
+
+// -------------------------------------
+// Behandlungsraum
+// -------------------------------------
+
+box(8,.08,8,white,0,3.17,-1);
+box(8,3.2,.10,wall,0,1.6,-5);
+box(8,3.2,.10,wall,0,1.6,3);
+box(.10,3.2,8,wall,-4,1.6,-1);
+box(.10,3.2,8,wall,4,1.6,-1);
+
+box(7.8,1.50,.035,teal,0,1.78,-4.93);
+box(7.9,.12,.04,charcoal,0,.06,-4.92);
+
+for(const x of [-2.4,0,2.4]){
+
+ for(const z of [-3.6,-1.25,1.1]){
+
+  box(1.8,.045,.72,steel,x,3.09,z);
+
+  box(1.72,.018,.63,lampWhite,x,3.06,z);
+
+ }
+
+}
+
+// Schränke
+
+for(let i=0;i<9;i++){
+
+ const x=-3.2+i*.8;
+
+ box(.785,.84,.55,white,x,.43,-4.56);
+
+ for(let j=0;j<3;j++){
+
+  box(
+   .754,.249,.035,
+   white,x,.18+j*.265,-4.266
+  );
+
+  box(
+   .27,.02,.026,
+   steel,x,.265+j*.265,-4.238
+  );
+
+ }
+
+ if(i<3||i>5){
+
+  box(.78,.7,.36,white,x,2.0,-4.70);
+
+  box(.021,.25,.023,steel,x+.29,1.97,-4.50);
+
+ }
+
+}
+
+box(7.25,.063,.71,charcoal,0,.88,-4.53);
+
+box(7.25,.019,.72,steel,0,.923,-4.53);
+
+// Waschbecken und Armatur
+
+ball(.36,.055,.20,white,-2.1,.95,-4.51);
+
+ball(.295,.018,.15,steel,-2.1,.985,-4.51);
+
+rod(
+ [-2.1,.95,-4.73],
+ [-2.1,1.23,-4.73],
+ .018,steel
+);
+
+rod(
+ [-2.1,1.23,-4.73],
+ [-2.1,1.23,-4.48],
+ .018,steel
+);
+
+rod(
+ [-2.1,1.23,-4.48],
+ [-2.1,1.17,-4.48],
+ .018,steel
+);
+
+for(let i=0;i<2;i++){
+
+ rounded(
+  .16,.28,.11,.025,
+  white,-2.72+i*.23,1.32,-4.80
+ );
+
+ box(
+  .1,.05,.012,
+  teal,-2.72+i*.23,1.32,-4.734
+ );
+
+}
+
+// Fenster
+
+for(let i=0;i<3;i++){
+
+ const z=-3.3+i*1.85;
+
+ box(.045,1.85,1.63,dark,-3.92,1.82,z);
+
+ box(
+  .058,1.72,1.50,
+  flat(0x63839a),-3.87,1.82,z
+ );
+
+ box(.06,1.72,.035,white,-3.82,1.82,z);
+
+ box(.06,.035,1.5,white,-3.82,2.05,z);
+
+ box(.32,.06,1.78,white,-3.78,.89,z);
+
+}
+
+// Tür
+
+rounded(
+ 1.16,2.28,.06,.02,
+ charcoal,2.58,1.14,-4.91
+);
+
+rounded(
+ 1.05,2.2,.055,.015,
+ white,2.58,1.1,-4.86
+);
+
+box(.16,.035,.06,steel,2.19,1.01,-4.80);
+
+// -------------------------------------
+// Behandlungseinheit
+// -------------------------------------
+
+const chair=group();
+
+chair.position.z=-1.78;
+
+cyl(.40,.48,.1,steel,0,.05,0,chair);
+
+cyl(.21,.27,.38,white,0,.29,0,chair);
+
+cyl(.18,.18,.18,steel,0,.53,0,chair);
+
+const seat=rounded(
+ .64,.64,.13,.105,
+ soft,0,.63,.08,chair
+);
+
+seat.rotation.x=-Math.PI/2;
+
+const rest=rounded(
+ .56,.83,.11,.1,
+ soft,0,1.05,-.22,chair
+);
+
+rest.rotation.x=-.23;
+
+rounded(
+ .32,.24,.10,.075,
+ soft,0,1.49,-.34,chair
+);
+
+const legrest=rounded(
+ .52,.62,.10,.08,
+ soft,0,.43,.53,chair
+);
+
+legrest.rotation.x=-.87;
+
+for(const s of [-1,1]){
+
+ rod(
+  [s*.33,.61,.04],
+  [s*.33,.83,.04],
+  .022,steel,chair
+ );
+
+ const a=rounded(
+  .091,.43,.04,.036,
+  dark,s*.33,.83,.09,chair
+ );
+
+ a.rotation.x=-Math.PI/2;
+
+}
+
+// Speibecken
+
+cyl(.16,.14,.55,white,-.52,.55,-1.83);
+
+ball(.20,.075,.18,white,-.52,.86,-1.83);
+
+ball(.157,.025,.14,steel,-.52,.90,-1.83);
+
+// Instrumententräger
+
+cyl(.025,.025,.95,steel,1.25,.5,-1.83);
+
+box(.70,.06,.43,white,1.25,1,-1.83);
+
+box(.62,.022,.35,steel,1.25,1.045,-1.83);
+
+cyl(.25,.27,.05,charcoal,1.25,.035,-1.83);
+
+// Behandlungslampe
+
+rod(
+ [.73,.3,-1.98],
+ [.73,2.40,-1.98],
+ .035,white
+);
+
+rod(
+ [.73,2.40,-1.98],
+ [.73,2.40,-1.32],
+ .037,steel
+ );
+
+rod(
+ [.73,2.40,-1.32],
+ [.14,2.40,-1.32],
+ .04,white
+);
+
+const lamp=group();
+
+lamp.position.set(.14,2.25,-1.32);
+
+lamp.rotation.x=-.20;
+
+cyl(.25,.27,.095,white,0,0,0,lamp);
+
+cyl(.235,.235,.018,charcoal,0,-.053,0,lamp);
+
+for(let i=0;i<7;i++){
+
+ const a=i*Math.PI*2/7;
+
+ cyl(
+  .043,.048,.018,
+  lampWhite,
+  Math.cos(a)*.15,
+  -.069,
+  Math.sin(a)*.15,
+  lamp
+ );
+
+}
+
+// -------------------------------------
+// Patienten-Ersatzmodell
+// -------------------------------------
+
+const patient=group(chair);
+
+const pelvis=ball(
+ .20,.11,.17,jeans,
+ 0,.73,.05,patient
+);
+
+const torso=ball(
+ .225,.32,.146,shirt,
+ 0,1.035,-.068,patient
+);
+
+torso.rotation.x=-.14;
+
+for(const s of [-1,1]){
+
+ const x=s*.105;
+
+ rod(
+  [x,.74,.05],
+  [x,.675,.40],
+  .087,jeans,patient
+ );
+
+ rod(
+  [x,.675,.40],
+  [x,.275,.70],
+  .06,jeans,patient
+ );
+
+ ball(
+  .088,.081,.085,jeans,
+  x,.675,.40,patient
+ );
+
+ ball(
+  .075,.061,.14,rubber,
+  x,.245,.76,patient
+ );
+
+ const shoulder=[s*.19,1.207,-.093];
+ const elbow=[s*.276,.933,-.02];
+ const wrist=[s*.28,.888,.19];
+
+ ball(
+  .078,.08,.078,
+  shirt,...shoulder,patient
+ );
+
+ rod(shoulder,elbow,.062,shirt,patient);
+
+ ball(.054,.055,.052,skin,...elbow,patient);
+
+ rod(elbow,wrist,.043,skin,patient);
+
+ ball(
+  .045,.025,.064,
+  skin,s*.28,.886,.236,patient
+ );
+
+ for(let i=0;i<4;i++){
+
+  const fx=s*.28+(i-1.5)*.018;
+
+  rod(
+   [fx,.885,.264],
+   [fx,.866,.32-Math.abs(i-1.5)*.01],
+   .008,skin,patient
+  );
+
+ }
+
+ rod(
+  [s*.25,.89,.24],
+  [s*.226,.875,.28],
+  .011,skin,patient
+ );
+
+}
+
+cyl(.051,.066,.148,skin,0,1.317,-.13,patient);
+
+const head=group(patient);
+
+head.position.set(0,1.47,-.153);
+
+ball(.092,.121,.098,skin,0,.015,0,head);
+
+ball(.078,.076,.085,skin,0,-.043,.011,head);
+
+ball(.052,.032,.044,skin,0,-.086,.055,head);
+
+const scalp=mesh(
+ new T.SphereGeometry(
+  1,32,20,0,Math.PI*2,0,1.44
+ ),
+ hair,0,.024,-.008,head
+);
+
+scalp.scale.set(.098,.118,.103);
+
+scalp.rotation.x=-.28;
+
+const eyes=[];
+
+for(const s of [-1,1]){
+
+ const x=s*.034;
+
+ ball(.014,.025,.012,skin,s*.092,0,0,head);
+
+ const eye=group(head);
+
+ eye.position.set(x,.015,.088);
+
+ ball(.015,.008,.007,white,0,0,0,eye);
+
+ ball(
+  .006,.006,.003,
+  material(0x516c75),0,0,.006,eye
+ );
+
+ ball(.003,.003,.002,dark,0,0,.008,eye);
+
+ eyes.push(eye);
+
+ const brow=ball(
+  .018,.0028,.0035,hair,
+  x,.035,.087,head
+ );
+
+ brow.rotation.z=-s*.12;
+
+}
+
+ball(.011,.023,.014,skin,0,-.004,.094,head);
+
+ball(.014,.009,.013,skin,0,-.02,.102,head);
+
+const lip=material(0xad685b);
+
+ball(.025,.004,.006,lip,0,-.048,.095,head);
+
+const mouth=ball(
+ .023,.002,.005,
+ material(0x542328),0,-.053,.098,head
+);
+
+const lowerLip=ball(
+ .024,.004,.006,
+ lip,0,-.058,.095,head
+);
+
+// Schematischer Befund
+
+ball(
+ .026,.032,.026,
+ material(0xd58e7d),
+ .067,-.057,.054,head
+);
+
+// -------------------------------------
+// Virtuelle Assistenz
+// -------------------------------------
+
+const assistant=group();
+
+assistant.position.set(-1.36,0,-2.11);
+
+assistant.rotation.y=.49;
+
+ball(.195,.39,.135,scrubs,0,1.08,0,assistant);
+
+cyl(.047,.053,.11,skin,0,1.44,0,assistant);
+
+ball(.095,.125,.10,skin,0,1.60,0,assistant);
+
+ball(.106,.10,.103,hair,0,1.65,-.035,assistant);
+
+ball(.065,.063,.06,hair,0,1.64,-.12,assistant);
+
+for(const s of [-1,1]){
+
+ rod(
+  [s*.09,.84,0],
+  [s*.105,.12,0],
+  .07,scrubs,assistant
+ );
+
+ ball(
+  .075,.055,.13,
+  white,s*.105,.065,.04,assistant
+ );
+
+ rod(
+  [s*.16,1.34,0],
+  [s*.22,1.05,.02],
+  .052,scrubs,assistant
+ );
+
+ rod(
+  [s*.22,1.05,.02],
+  [s*.15,.88,.15],
+  .038,skin,assistant
+ );
+
+ ball(
+  .038,.054,.028,
+  skin,s*.15,.85,.15,assistant
+ );
+
+ ball(
+  .014,.008,.006,
+  white,s*.033,1.61,.09,assistant
+ );
+
+ ball(
+  .005,.005,.003,
+  dark,s*.033,1.61,.095,assistant
+ );
+
+}
+
+rounded(
+ .095,.052,.008,.008,
+ white,.085,1.26,.117,assistant
+);
+
+// -------------------------------------
+// Optionale GLB-Modelle
+// -------------------------------------
+
+// Erst aktivieren, wenn ein bereits passend
+// positioniertes Modell vorhanden ist.
+
+const MODEL_CONFIG={
+ patient:{
+  enabled:false,
+  url:"./models/patient.glb",
+  position:[0,0,-1.78],
+  scale:1,
+  rotation:0
+ },
+ assistant:{
+  enabled:false,
+  url:"./models/assistenz.glb",
+  position:[-1.36,0,-2.11],
+  scale:1,
+  rotation:.49
+ }
+};
+
+async function importModel(config,fallback){
+
+ if(!config.enabled)return;
+
+ try{
+
+  const {GLTFLoader}=await import(
+   "three/addons/loaders/GLTFLoader.js"
+  );
+
+  const data=await new GLTFLoader()
+   .loadAsync(config.url);
+
+  const obj=data.scene;
+
+  obj.position.set(...config.position);
+  obj.scale.setScalar(config.scale);
+  obj.rotation.y=config.rotation;
+
+  scene.add(obj);
+
+  fallback.visible=false;
+
+ }catch(e){
+
+  console.warn("GLB nicht verfügbar",e);
+
+  fallback.visible=true;
+
+ }
+
+}
+
+importModel(MODEL_CONFIG.patient,patient);
+importModel(MODEL_CONFIG.assistant,assistant);
+
+// -------------------------------------
+// Tafeln und Canvas-Funktionen
+// -------------------------------------
+
+function panel(width,height,meters,parent=scene){
+
+ const c=document.createElement("canvas");
+
+ c.width=width;
+ c.height=height;
+
+ const texture=new T.CanvasTexture(c);
+
+ texture.colorSpace=T.SRGBColorSpace;
+ texture.generateMipmaps=false;
+ texture.minFilter=T.LinearFilter;
+
+ const plane=mesh(
+  new T.PlaneGeometry(
+   meters,meters*height/width
+  ),
+  new T.MeshBasicMaterial({
+   map:texture,
+   toneMapped:false
+  }),
+  0,0,0,parent
+ );
+
+ return{
+  c,
+  ctx:c.getContext("2d"),
+  texture,
+  plane,
+  buttons:[]
+ };
+
+}
+
+function text(c,t,x,y,size,color,weight=400){
+
+ c.font=weight+" "+size+"px Arial";
+ c.fillStyle=color;
+ c.fillText(t,x,y);
+
+}
+
+function wrap(c,t,x,y,maxWidth,size,color){
+
+ c.font="400 "+size+"px Arial";
+ c.fillStyle=color;
+
+ let line="";
+
+ for(const word of t.split(" ")){
+
+  const next=line?line+" "+word:word;
+
+  if(c.measureText(next).width>maxWidth&&line){
+
+   c.fillText(line,x,y);
+   y+=size*1.42;
+   line=word;
+
+  }else line=next;
+
+ }
+
+ if(line)c.fillText(line,x,y);
+
+ return y+size*1.42;
+
+}
+
+// -------------------------------------
+// Tablet
+// -------------------------------------
+
+const tablet=group();
+
+rounded(
+ .388,.509,.022,.026,
+ rubber,0,0,0,tablet
+);
+
+rounded(
+ .378,.499,.008,.021,
+ charcoal,0,0,.014,tablet
+);
+
+const tab=panel(960,1280,.36,tablet);
+
+tab.plane.position.z=.024;
+
+const camDot=ball(
+ .004,.004,.002,
+ dark,0,.247,.02,tablet
+);
+
+function resetTablet(){
+
+ tabletHeld=false;
+ tabletHand=null;
+
+ scene.attach(tablet);
+
+ tablet.position.set(-.39,1.235,-.51);
+
+ tablet.rotation.set(-.25,.47,0,"YXZ");
+
+}
+
+resetTablet();
+
+let hover=-1;
+
+let pageBody="";
+
+const HISTORY={};
+
+const records={
+
+ anamnese:{
+  title:"Patientengespräch",
+  text:"Unten links tut es seit mehreren Tagen weh. "+
+   "Seit gestern ist meine Wange geschwollen.",
+  speech:"Unten links tut es seit mehreren Tagen weh. "+
+   "Seit gestern ist meine Wange geschwollen."
+ },
+
+ health:{
+  title:"Allgemeinanamnese",
+  text:"38 Jahre. Keine bekannten Vorerkrankungen. "+
+   "Keine Dauermedikation. Allergien werden verneint.",
+  speech:"Ich bin eigentlich gesund und nehme "+
+   "keine regelmäßigen Medikamente."
+ },
+
+ extra:{
+  title:"Extraoraler Befund",
+  text:"Asymmetrie der linken unteren Gesichtshälfte. "+
+   "Druckempfindliche Schwellung. "+
+   "Weitere Untersuchung erforderlich."
+ },
+
+ intra:{
+  title:"Intraoraler Befund",
+  text:"Die Mundöffnung wird am Patientenmodell "+
+   "demonstriert. Ein detailliertes intraorales "+
+   "Modell folgt in einer späteren Version."
+ },
+
+ diagnostics:{
+  title:"Bildgebung",
+  text:"Der Röntgenbetrachter ist vorbereitet. "+
+   "Für diesen technischen Prototyp wurde "+
+   "noch keine Aufnahme hinterlegt."
+ }
+
+};
+
+function drawTablet(){
+
+ const c=tab.ctx;
+
+ c.fillStyle="#f7fafb";
+ c.fillRect(0,0,960,1280);
+
+ c.fillStyle="#096b72";
+ c.fillRect(0,0,960,112);
+
+ text(c,"VIRTUELLE ZAHNMEDIZIN",
+  38,69,31,"#ffffff",700);
+
+ text(c,"19:42",
+  805,69,32,"#d9f6f2",500);
+
+ tab.buttons=[];
+
+ function button(label,y,fn,done=false){
+
+  const id=tab.buttons.length;
+
+  c.fillStyle=hover===id
+   ?"#bde7e5":done?"#dcefe8":"#e6eef1";
+
+  c.fillRect(36,y,888,102);
+
+  text(c,label,65,y+63,35,"#154454",600);
+
+  text(c,done?"✓":"›",854,y+65,39,"#08787a",700);
+
+  tab.buttons.push({
+   x:36,y,w:888,h:102,fn
+  });
+
+ }
+
+ if(currentPage==="home"){
+
+  text(c,"Patientenakte",
+   40,183,51,"#102d3b",700);
+
+  text(c,"Herr K. · 38 Jahre",
+   40,245,36,"#244854",600);
+
+  text(c,"Zahnärztlicher Notdienst",
+   40,294,30,"#637d85");
+
+  let y=337;
+
+  const items=[
+   ["anamnese","Aktuelle Beschwerden"],
+   ["health","Allgemeinanamnese"],
+   ["extra","Extraorale Untersuchung"],
+   ["intra","Intraorale Untersuchung"],
+   ["monitor","Vitalparameter"],
+   ["diagnostics","Bildgebung"],
+   ["summary","Erhobene Befunde"]
+  ];
+
+  for(const [key,label] of items){
+
+   button(
+    label,y,
+    ()=>openPage(key),
+    completed.has(key)
+   );
+
+   y+=116;
+
+  }
+
+  text(c,"Fiktiver Patientenfall · Version 0.2",
+   42,1219,26,"#607b85");
+
+ }else{
+
+  let title="";
+  let description="";
+
+  if(currentPage==="monitor"){
+
+   title="Vitalparameter";
+
+   description=
+    "Herzfrequenz: 88/min. "+
+    "Blutdruck: 128/78 mmHg. "+
+    "Sauerstoffsättigung: 98 %. "+
+    "Temperatur: 37,8 °C. "+
+    "Atemfrequenz: 16/min.";
+
+  }else if(currentPage==="summary"){
+
+   title="Erhobene Befunde";
+
+  }else{
+
+   title=records[currentPage].title;
+   description=records[currentPage].text;
+
+  }
+
+  text(c,title,40,200,44,"#102d3b",700);
+
+  if(currentPage==="summary"){
+
+   const names={
+    anamnese:"Aktuelle Beschwerden",
+    health:"Allgemeinanamnese",
+    extra:"Extraoraler Befund",
+    intra:"Intraorale Untersuchung",
+    monitor:"Vitalparameter",
+    diagnostics:"Bildgebung"
+   };
+
+   let y=280;
+
+   for(const key in names){
+
+    const done=completed.has(key);
+
+    text(
+     c,
+     (done?"✓  ":"○  ")+names[key],
+     52,y,34,
+     done?"#16775c":"#69818c",600
+    );
+
+    y+=74;
+
+   }
+
+   text(
+    c,
+    completed.size+" von 6 Bereichen bearbeitet",
+    52,y+40,32,"#102d3b",600
+   );
+
+   button(
+    "Untersuchung neu starten",
+    911,resetCase
+   );
+
+  }else{
+
+   wrap(
+    c,description,44,310,
+    866,38,"#294652"
+   );
+
+   text(
+    c,"Befund in Patientenakte gespeichert",
+    44,809,30,"#137862",500
+   );
+
+  }
+
+  button(
+   "Zurück zur Patientenakte",
+   1043,
+   ()=>{
+    currentPage="home";
+    hover=-1;
+    drawTablet();
+   }
+  );
+
+  text(c,"Technischer Prototyp · Nicht freigegeben",
+   40,1230,25,"#66818b");
+
+ }
+
+ tab.texture.needsUpdate=true;
+
+}
+
+// -------------------------------------
+// Untertitel und Sprache
+// -------------------------------------
+
+const subtitles=panel(1120,240,.79);
+
+subtitles.plane.position.set(0,1.91,-1.69);
+
+subtitles.plane.visible=false;
+
+let subtitleUntil=0;
+
+function speak(t){
+
+ const c=subtitles.ctx;
+
+ c.fillStyle="#102d3b";
+
+ c.fillRect(0,0,1120,240);
+
+ text(c,"PATIENT",30,48,27,"#73d9cc",700);
+
+ wrap(c,t,30,104,1060,37,"white");
+
+ subtitles.texture.needsUpdate=true;
+
+ subtitles.plane.visible=true;
+
+ subtitleUntil=performance.now()+8500;
+
+ speakingUntil=performance.now()+5200;
+
+ if(!$("voice").checked)return;
+
+ if(!window.speechSynthesis)return;
+
+ try{
+
+  speechSynthesis.cancel();
+
+  const u=new SpeechSynthesisUtterance(t);
+
+  u.lang="de-DE";
+  u.rate=.96;
+  u.pitch=.82;
+
+  speechSynthesis.speak(u);
+
+ }catch(e){}
+
+}
+
+function openPage(key){
+
+ currentPage=key;
+ hover=-1;
+
+ if(key!=="summary"){
+  completed.add(key);
+ }
+
+ if(key==="monitor"){
+  monitoring=true;
+ }
+
+ if(key==="intra"){
+  mouthUntil=performance.now()+6000;
+ }
+
+ if(records[key]?.speech){
+  speak(records[key].speech);
+ }
+
+ drawTablet();
+
+}
+
+function resetCase(){
+
+ monitoring=false;
+
+ completed.clear();
+
+ currentPage="home";
+ hover=-1;
+
+ mouthUntil=0;
+ speakingUntil=0;
+ subtitleUntil=0;
+
+ subtitles.plane.visible=false;
+
+ try{speechSynthesis.cancel();}catch(e){}
+
+ drawTablet();
+
+}
+
+drawTablet();
+
+// -------------------------------------
+// Vitalmonitor
+// -------------------------------------
+
+const monitorGroup=group();
+
+monitorGroup.position.set(.62,1.22,-.93);
+
+monitorGroup.rotation.set(-.12,-.53,0,"YXZ");
+
+rounded(
+ .57,.38,.044,.025,
+ dark,0,0,0,monitorGroup
+);
+
+const monitor=panel(1000,650,.54,monitorGroup);
+
+monitor.plane.position.z=.032;
+
+function wave(t){
+
+ const pulse=(center,width,height)=>
+  height*Math.exp(
+   -Math.pow((t-center)/width,2)
+  );
+
+ return pulse(.18,.042,.15)
+  -pulse(.34,.012,.14)
+  +pulse(.37,.012,1)
+  -pulse(.405,.018,.33)
+  +pulse(.63,.075,.24);
+
+}
+
+function drawMonitor(now){
+
+ const c=monitor.ctx;
+
+ c.fillStyle="#071920";
+
+ c.fillRect(0,0,1000,650);
+
+ text(c,"PATIENTENMONITOR",
+  30,48,29,"#9fb9c1",600);
+
+ text(c,"SIMULATION",
+  765,48,25,"#78939c");
+
+ if(!monitoring){
+
+  text(c,"Monitoring nicht aktiviert",
+   42,300,43,"#a3bbc1",500);
+
+  text(c,"Über die Patientenakte aktivieren",
+   42,361,29,"#73959e");
+
+ }else{
+
+  const time=now/1000;
+
+  function curve(y,color,fn){
+
+   c.strokeStyle=color;
+   c.lineWidth=3;
+
+   c.beginPath();
+
+   for(let i=0;i<620;i+=2){
+
+    const value=fn(time-i*.004);
+
+    const yy=y-value;
+
+    if(i===0)c.moveTo(665-i,yy);
+    else c.lineTo(665-i,yy);
+
+   }
+
+   c.stroke();
+
+  }
+
+  text(c,"EKG",35,94,25,"#52e694",600);
+
+  curve(161,"#52e694",t=>{
+   const f=t*88/60;
+   return wave(f-Math.floor(f))*52;
+  });
+
+  text(c,"88",736,176,88,"#52e694",700);
+
+  text(c,"/min",863,178,26,"#87b4a0");
+
+  text(c,"SpO₂",35,245,25,"#62d7fa",600);
+
+  curve(302,"#62d7fa",t=>{
+   const f=t*88/60;
+   const p=f-Math.floor(f);
+   return 45*Math.pow(Math.sin(Math.PI*p),3)
+    *Math.exp(-p*.75);
+  });
+
+  text(c,"98",736,318,88,"#62d7fa",700);
+
+  text(c,"%",869,319,30,"#8ec9dd");
+
+  text(c,"ATMUNG",35,393,25,"#f5d779",600);
+
+  curve(434,"#f5d779",t=>
+   28*Math.sin(t*Math.PI*2*16/60)
+  );
+
+  text(c,"16",736,459,82,"#f5d779",700);
+
+  text(c,"/min",858,459,26,"#bbae7c");
+
+  c.fillStyle="#29404b";
+
+  c.fillRect(30,496,940,2);
+
+  text(c,"RR  128/78",35,577,50,"#f6afd0",600);
+
+  text(c,"37,8 °C",632,577,50,"#ffc27b",600);
+
+  text(c,"Schematische Kurven",36,627,23,"#839ca8");
+
+ }
+
+ monitor.texture.needsUpdate=true;
+
+}
+
+drawMonitor(0);
+
+// -------------------------------------
+// Monitorgeräusch
+// -------------------------------------
+
+function initAudio(){
+
+ try{
+
+  const AC=window.AudioContext||window.webkitAudioContext;
+
+  if(!AC)return;
+
+  audio=audio||new AC();
+
+  audio.resume().catch(()=>{});
+
+ }catch(e){}
+
+}
+
+function beep(){
+
+ if(!audio||!$("sound").checked)return;
+
+ const oscillator=audio.createOscillator();
+
+ const gain=audio.createGain();
+
+ oscillator.frequency.value=830;
+
+ gain.gain.setValueAtTime(.027,audio.currentTime);
+
+ gain.gain.exponentialRampToValueAtTime(
+  .0001,audio.currentTime+.09
+ );
+
+ oscillator.connect(gain);
+
+ gain.connect(audio.destination);
+
+ oscillator.start();
+
+ oscillator.stop(audio.currentTime+.1);
+
+}
+
+// -------------------------------------
+// Bildbetrachter
+// -------------------------------------
+
+const imageGroup=group();
+
+imageGroup.position.set(.86,1.74,-1.33);
+
+imageGroup.rotation.y=-.48;
+
+rounded(
+ .65,.42,.038,.025,
+ dark,0,0,0,imageGroup
+);
+
+const imagePanel=panel(1200,760,.62,imageGroup);
+
+imagePanel.plane.position.z=.029;
+
+{
+ const c=imagePanel.ctx;
+
+ c.fillStyle="#152e3b";
+
+ c.fillRect(0,0,1200,760);
+
+ text(c,"BILDGEBUNG",
+  48,78,33,"#76d4cb",700);
+
+ c.strokeStyle="#264453";
+ c.lineWidth=1;
+
+ for(let i=0;i<15;i++){
+
+  c.beginPath();
+  c.moveTo(46+i*80,128);
+  c.lineTo(46+i*80,623);
+  c.stroke();
+
+ }
+
+ text(c,"Keine Aufnahme",
+  74,354,55,"#dbe9ed",600);
+
+ text(c,"Noch kein Bild hinterlegt",
+  74,421,34,"#9cb5bd");
+
+ text(c,"Röntgenbetrachter",
+  48,703,29,"#7599a3");
+
+ imagePanel.texture.needsUpdate=true;
+}
+
+// -------------------------------------
+// Interaktion und Raycasting
+// -------------------------------------
+
+const ray=new T.Raycaster();
+
+function hitTablet(){
+
+ const h=ray.intersectObject(
+  tab.plane,false
+ )[0];
+
+ if(!h)return null;
+
+ const x=h.uv.x*960;
+ const y=(1-h.uv.y)*1280;
+
+ const index=tab.buttons.findIndex(b=>
+  x>=b.x&&x<=b.x+b.w&&
+  y>=b.y&&y<=b.y+b.h
+ );
+
+ return{
+  index,
+  distance:h.distance,
+  point:h.point
+ };
+
+}
+
+function updateHover(index){
+
+ if(hover===index)return;
+
+ hover=index;
+
+ drawTablet();
+
+}
+
+function activate(){
+
+ if(!active)return;
+
+ const h=hitTablet();
+
+ if(!h||h.index<0)return;
+
+ const button=tab.buttons[h.index];
+
+ if(button)button.fn();
+
+}
+
+const hands=[];
+
+const rotationMatrix=new T.Matrix4();
+
+function aim(controller){
+
+ rotationMatrix.extractRotation(
+  controller.matrixWorld
+ );
+
+ ray.ray.origin.setFromMatrixPosition(
+  controller.matrixWorld
+ );
+
+ ray.ray.direction
+  .set(0,0,-1)
+  .applyMatrix4(rotationMatrix)
+  .normalize();
+
+}
+
+for(let i=0;i<2;i++){
+
+ const controller=renderer.xr.getController(i);
+
+ const grip=renderer.xr.getControllerGrip(i);
+
+ rig.add(controller);
+ rig.add(grip);
+
+ const line=new T.Line(
+  new T.BufferGeometry().setFromPoints([
+   V(),V(0,0,-1)
+  ]),
+  new T.LineBasicMaterial({
+   color:0x19bba9,
+   transparent:true,
+   opacity:.85
+  })
+ );
+
+ controller.add(line);
+
+ const dot=ball(
+  .006,.006,.006,
+  flat(0x24dfc1),0,0,-1,controller
+ );
+
+ dot.visible=false;
+
+ const hand={
+  controller,grip,line,dot,
+  side:"unknown",
+  connected:false
+ };
+
+ controller.addEventListener("connected",e=>{
+
+  hand.side=e.data.handedness||"unknown";
+  hand.connected=true;
+
+ });
+
+ controller.addEventListener("disconnected",()=>{
+
+  hand.connected=false;
+
+  if(tabletHand===hand){
+   tabletHeld=false;
+   tabletHand=null;
+  }
+
+ });
+
+ controller.addEventListener("select",()=>{
+
+  if(hand.side==="left")return;
+
+  aim(controller);
+
+  activate();
+
+ });
+
+ controller.addEventListener("squeezestart",()=>{
+
+  if(hand.side!=="left"||!active)return;
+
+  if(tabletHeld){
+
+   tabletHeld=false;
+   tabletHand=null;
+
+  }else{
+
+   tabletHeld=true;
+   tabletHand=hand;
+
+  }
+
+ });
+
+ hands.push(hand);
+
+}
+
+const gripPosition=V();
+const gripRotation=new T.Quaternion();
+const tabletOffset=V();
+const tabletRotation=new T.Quaternion();
+
+function followTablet(){
+
+ if(!tabletHeld||!tabletHand)return;
+
+ const g=tabletHand.grip;
+
+ g.getWorldPosition(gripPosition);
+
+ g.getWorldQuaternion(gripRotation);
+
+ tabletOffset
+  .set(.115,.13,-.095)
+  .applyQuaternion(gripRotation);
+
+ tablet.position
+  .copy(gripPosition)
+  .add(tabletOffset);
+
+ tabletRotation.setFromEuler(
+  new T.Euler(-.45,.15,0,"YXZ")
+ );
+
+ tablet.quaternion
+  .copy(gripRotation)
+  .multiply(tabletRotation);
+
+}
+
+// -------------------------------------
+// Desktopsteuerung
+// -------------------------------------
+
+const canvas=$("scene");
+
+const keys={};
+
+const ndc=new T.Vector2();
+
+let drag=null;
+
+function screenRay(e){
+
+ const r=canvas.getBoundingClientRect();
+
+ ndc.set(
+  (e.clientX-r.left)/r.width*2-1,
+  -(e.clientY-r.top)/r.height*2+1
+ );
+
+ ray.setFromCamera(ndc,camera);
+
+}
+
+canvas.addEventListener("pointerdown",e=>{
+
+ if(!active||renderer.xr.isPresenting)return;
+
+ drag={
+  x:e.clientX,
+  y:e.clientY,
+  yaw,pitch,
+  moving:false,
+  tablet:e.shiftKey,
+  start:tablet.position.clone()
+ };
+
+ canvas.setPointerCapture(e.pointerId);
+
+});
+
+canvas.addEventListener("pointermove",e=>{
+
+ if(!active||renderer.xr.isPresenting)return;
+
+ if(drag){
+
+  const dx=e.clientX-drag.x;
+  const dy=e.clientY-drag.y;
+
+  if(Math.abs(dx)+Math.abs(dy)>5){
+   drag.moving=true;
+  }
+
+  if(drag.moving){
+
+   if(drag.tablet){
+
+    tablet.position.set(
+     drag.start.x+dx*.0012,
+     T.MathUtils.clamp(
+      drag.start.y-dy*.0012,.45,2.1
+     ),
+     drag.start.z
+    );
+
+   }else{
+
+    yaw=drag.yaw-dx*.0035;
+
+    pitch=T.MathUtils.clamp(
+     drag.pitch-dy*.0035,-1.24,1.12
+    );
+
+    camera.rotation.set(pitch,yaw,0);
+
+   }
+
+  }
+
+ }
+
+ screenRay(e);
+
+ updateHover(hitTablet()?.index??-1);
+
+});
+
+canvas.addEventListener("pointerup",e=>{
+
+ if(drag&&!drag.moving&&!drag.tablet){
+
+  screenRay(e);
+
+  activate();
+
+ }
+
+ drag=null;
+
+});
+
+canvas.addEventListener("pointercancel",()=>{
+ drag=null;
+});
+
+window.addEventListener("keydown",e=>{
+
+ keys[e.code]=true;
+
+ if(renderer.xr.isPresenting)return;
+
+ if(e.code==="KeyR")resetView();
+
+ if(e.code==="KeyT")resetTablet();
+
+});
+
+window.addEventListener("keyup",e=>{
+ keys[e.code]=false;
+});
+
+window.addEventListener("blur",()=>{
+
+ for(const k in keys)keys[k]=false;
+
+ drag=null;
+
+});
+
+// -------------------------------------
+// Start und Systemdiagnose
+// -------------------------------------
+
+function begin(){
+
+ active=true;
+
+ resetCase();
+
+ resetTablet();
+
+ initAudio();
+
+ $("intro").style.display="none";
+
+ const vr=renderer.xr.isPresenting;
+
+ $("bar").style.display=vr?"none":"flex";
+
+ $("help").style.display=vr?"none":"block";
+
+}
+
+function menu(){
+
+ active=false;
+ monitoring=false;
+
+ resetView();
+ resetTablet();
+
+ try{speechSynthesis.cancel();}catch(e){}
+
+ $("intro").style.display="grid";
+
+ $("bar").style.display="none";
+
+ $("help").style.display="none";
+
+}
+
+$("exit").onclick=menu;
+
+$("desktop").disabled=false;
+
+$("desktop").onclick=()=>{
+
+ resetView();
+
+ begin();
+
+};
+
+$("vr").onclick=async()=>{
+
+ initAudio();
+
+ try{
+
+  const s=await navigator.xr.requestSession(
+   "immersive-vr",
+   {requiredFeatures:["local-floor"]}
+  );
+
+  currentSession=s;
+
+  s.addEventListener("end",()=>{
+
+   currentSession=null;
+
+   menu();
+
+  });
+
+  rig.position.set(0,0,0);
+
+  camera.position.set(0,0,0);
+
+  camera.rotation.set(0,0,0);
+
+  await renderer.xr.setSession(s);
+
+  begin();
+
+ }catch(e){
+
+  if(currentSession){
+
+   try{await currentSession.end();}catch(ignore){}
+
+  }
+
+  resetView();
+
+  report(
+   "VR konnte nicht gestartet werden:\n"+
+   e.name+" – "+e.message
+  );
+
+ }
+
+};
+
+async function checkSystem(){
+
+ const base=
+  "✓ Three.js geladen\n"+
+  "✓ WebGL initialisiert\n"+
+  "✓ Behandlungsraum erstellt\n"+
+  "✓ Patientenakte bereit\n";
+
+ try{
+
+  if(navigator.xr&&window.isSecureContext){
+
+   const ok=await navigator.xr.isSessionSupported(
+    "immersive-vr"
+   );
+
+   if(ok){
+
+    $("vr").disabled=false;
+
+    $("vr").textContent="In VR starten";
+
+    report(base+"✓ VR-Modus verfügbar");
+
+    return;
+
+   }
+
+  }
+
+ }catch(e){
+
+  console.warn(e);
+
+ }
+
+ $("vr").textContent="VR nicht verfügbar";
+
+ report(
+  base+
+  "✓ Desktopmodus verfügbar\n"+
+  "VR auf der Meta Quest öffnen."
+ );
+
+}
+
+checkSystem();
+
+// -------------------------------------
+// Hauptschleife
+// -------------------------------------
+
+const movement=V();
+const up=V(0,1,0);
+const eyePosition=V();
+
+let monitorTime=0;
+let lastBeep=0;
+
+renderer.setAnimationLoop(()=>{
+
+ const dt=Math.min(clock.getDelta(),.06);
+
+ const now=performance.now();
+
+ torso.scale.y=.32+.0045*Math.sin(now*.0019);
+
+ head.rotation.y=.045*Math.sin(now*.00064);
+
+ head.rotation.x=.022*Math.sin(now*.0011);
+
+ assistant.rotation.y=.49+.025*Math.sin(now*.0009);
+
+ const blink=now%4600;
+
+ for(const e of eyes){
+
+  e.scale.y=blink<150
+   ?Math.max(.08,Math.abs(blink-75)/75)
+   :1;
+
+ }
+
+ const opening=now<mouthUntil
+  ?.018
+  :now<speakingUntil
+   ?.003+.004*Math.abs(Math.sin(now*.012))
+   :.002;
+
+ mouth.scale.y+=
+  (opening-mouth.scale.y)*Math.min(1,dt*11);
+
+ lowerLip.position.y=-.056-mouth.scale.y;
+
+ if(now>subtitleUntil){
+  subtitles.plane.visible=false;
+ }
+
+ if(subtitles.plane.visible){
+
+  const cam=renderer.xr.isPresenting
+   ?renderer.xr.getCamera():camera;
+
+  cam.getWorldPosition(eyePosition);
+
+  subtitles.plane.lookAt(eyePosition);
+
+ }
+
+ monitorTime+=dt;
+
+ if(monitorTime>.083){
+
+  monitorTime=0;
+
+  drawMonitor(now);
+
+ }
+
+ if(
+  active&&monitoring&&
+  now-lastBeep>60000/88
+ ){
+
+  lastBeep=now;
+
+  beep();
+
+ }
+
+ if(active&&renderer.xr.isPresenting){
+
+  followTablet();
+
+  tablet.updateMatrixWorld(true);
+
+  let hovered=-1;
+
+  for(const hand of hands){
+
+   if(!hand.connected)continue;
+
+   const left=hand.side==="left";
+
+   hand.line.visible=!left;
+
+   if(left){
+
+    hand.dot.visible=false;
+
+    continue;
+
+   }
+
+   aim(hand.controller);
+
+   const hit=hitTablet();
+
+   if(hit){
+
+    hand.line.scale.z=hit.distance;
+
+    hand.dot.visible=true;
+
+    hand.dot.position.z=-hit.distance+.003;
+
+    hovered=hit.index;
+
+   }else{
+
+    hand.line.scale.z=1.7;
+
+    hand.dot.visible=false;
+
+   }
+
+  }
+
+  updateHover(hovered);
+
+ }else if(active){
+
+  movement.set(
+   Number(!!keys.KeyD)-Number(!!keys.KeyA),
+   0,
+   Number(!!keys.KeyS)-Number(!!keys.KeyW)
+  );
+
+  movement.normalize();
+
+  movement.applyAxisAngle(up,yaw);
+
+  rig.position.addScaledVector(
+   movement,dt*1.15
+  );
+
+  rig.position.x=T.MathUtils.clamp(
+   rig.position.x,-3.3,3.3
+  );
+
+  rig.position.z=T.MathUtils.clamp(
+   rig.position.z,-4.1,2.2
+  );
+
+ }
+
+ renderer.render(scene,camera);
+
+});
+
+window.addEventListener("resize",()=>{
+
+ camera.aspect=innerWidth/innerHeight;
+
+ camera.updateProjectionMatrix();
+
+ renderer.setSize(
+  innerWidth,innerHeight,false
+ );
+
+});
+
+</script>
+</body>
+</html>
