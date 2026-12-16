@@ -1,1002 +1,1490 @@
 <!DOCTYPE html>
 <html lang="de">
 <head>
-<meta charset="UTF-8">
+<meta charset="utf-8">
 <meta name="viewport"
-      content="width=device-width, initial-scale=1.0">
-
-<title>Oral Surgery VR</title>
+      content="width=device-width,initial-scale=1">
+<title>Virtuelle Zahnmedizin</title>
 
 <style>
-* {
-    box-sizing: border-box;
+*{box-sizing:border-box}
+
+body{
+ margin:0;
+ overflow:hidden;
+ background:#dbe5e8;
+ font-family:Inter,-apple-system,BlinkMacSystemFont,
+ "Segoe UI",Arial,sans-serif;
+ color:#142d38;
 }
 
-body {
-    margin: 0;
-    overflow: hidden;
-    font-family: Arial, sans-serif;
-    background: #10212e;
+#scene{
+ position:fixed;
+ inset:0;
+ width:100%;
+ height:100%;
+ touch-action:none;
 }
 
-canvas {
-    display: block;
-    touch-action: none;
+#start{
+ position:fixed;
+ inset:0;
+ display:grid;
+ place-items:center;
+ padding:24px;
+ overflow:auto;
+ background:linear-gradient(
+  110deg,
+  rgba(13,40,54,.74),
+  rgba(13,40,54,.18)
+ );
 }
 
-#info {
-    position: fixed;
-    top: 20px;
-    left: 20px;
-    padding: 20px 24px;
-    background: rgba(8, 29, 43, 0.90);
-    border-left: 4px solid #23d6bd;
-    color: white;
-    border-radius: 8px;
-    pointer-events: none;
-    max-width: 340px;
+.card{
+ width:min(540px,100%);
+ background:rgba(255,255,255,.98);
+ border-radius:22px;
+ padding:36px;
+ box-shadow:0 24px 80px #10273533;
 }
 
-#info h1 {
-    font-size: 20px;
-    margin: 0 0 6px;
-    letter-spacing: 2px;
+.brand{
+ font-weight:700;
+ color:#096b72;
+ text-transform:uppercase;
+ font-size:12px;
+ letter-spacing:2px;
 }
 
-#info p {
-    color: #b7d9e1;
-    font-size: 13px;
-    line-height: 1.6;
-    margin: 6px 0;
+h1{
+ margin:14px 0 6px;
+ font-size:clamp(28px,5vw,40px);
+ letter-spacing:-1px;
+ line-height:1.12;
 }
 
-#status {
-    color: #48e2c8;
-    font-size: 13px;
+h2{
+ margin:0 0 22px;
+ font-weight:400;
+ color:#657c87;
+ font-size:18px;
 }
 
-#vr {
-    position: fixed;
-    bottom: 30px;
-    left: 50%;
-    transform: translateX(-50%);
-    padding: 17px 34px;
-    background: #087f83;
-    border: 1px solid #59ecda;
-    color: white;
-    border-radius: 12px;
-    cursor: pointer;
-    font-size: 17px;
+p{
+ font-size:15px;
+ line-height:1.6;
 }
 
-#vr:disabled {
-    opacity: 0.6;
-    cursor: default;
+.module{
+ margin:24px 0;
+ background:#edf5f5;
+ border:1px solid #d7e8e8;
+ padding:20px;
+ border-radius:14px;
 }
+
+.module strong{
+ display:block;
+ font-size:21px;
+ margin:6px 0;
+}
+
+small{
+ font-size:12px;
+ color:#657c87;
+ line-height:1.5;
+}
+
+button{
+ min-height:48px;
+ padding:12px 20px;
+ background:white;
+ color:#096b72;
+ border:1px solid #096b72;
+ font:inherit;
+ font-weight:600;
+ border-radius:10px;
+ cursor:pointer;
+}
+
+button:hover{
+ background:#e9f4f4;
+}
+
+button.primary{
+ background:#096b72;
+ color:white;
+}
+
+button.primary:hover{
+ background:#07575d;
+}
+
+button:disabled{
+ opacity:.45;
+ cursor:default;
+}
+
+.actions{
+ display:flex;
+ flex-wrap:wrap;
+ gap:10px;
+}
+
+.actions button{
+ flex:1 1 175px;
+}
+
+#status{
+ margin-top:18px;
+ color:#657c87;
+ font-size:13px;
+}
+
+#toolbar{
+ position:fixed;
+ top:16px;
+ left:16px;
+ right:16px;
+ display:none;
+ justify-content:space-between;
+ align-items:center;
+ gap:12px;
+ pointer-events:none;
+}
+
+#toolbar>*{
+ pointer-events:auto;
+}
+
+.info{
+ background:#102735e8;
+ color:white;
+ border-radius:12px;
+ font-size:13px;
+ padding:14px 18px;
+}
+
+#help{
+ position:fixed;
+ bottom:20px;
+ left:50%;
+ transform:translateX(-50%);
+ display:none;
+ background:#102735e8;
+ padding:12px 20px;
+ color:white;
+ border-radius:12px;
+ font-size:13px;
+ text-align:center;
+ pointer-events:none;
+}
+
 </style>
 </head>
 
 <body>
 
-<div id="info">
-    <h1>ORAL SURGERY VR</h1>
-    <p>Virtual Training Center · Version 0.1</p>
-    <p>
-        W A S D – Bewegen<br>
-        Maus ziehen – Umsehen<br>
-        Zahn anklicken – Modell drehen<br>
-        Monitor anklicken – Lernansicht wechseln<br>
-        R – Startposition
-    </p>
-    <div id="status">3D-Umgebung wird geladen …</div>
+<canvas id="scene"></canvas>
+
+<div id="toolbar">
+ <div class="info">
+  Virtuelle Zahnmedizin · Untersuchungsraum
+ </div>
+ <button id="back">Hauptmenü</button>
 </div>
 
-<button id="vr" disabled>VR wird geprüft …</button>
+<div id="help">
+ Maus ziehen: umsehen · Klicken: untersuchen ·
+ W A S D: bewegen · R: zurücksetzen
+</div>
 
-<script type="module">
+<div id="start">
+ <div class="card">
 
-import * as THREE from './three.module.js';
+  <div class="brand">Interaktive klinische Lehre</div>
 
-// ------------------------------------------
-// GRUNDEINSTELLUNGEN
-// ------------------------------------------
+  <h1>Virtuelle Zahnmedizin</h1>
 
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xd5e7ef);
+  <h2>Oralchirurgisches Trainingszentrum</h2>
 
-const camera = new THREE.PerspectiveCamera(
-    70,
-    innerWidth / innerHeight,
-    0.03,
-    80
+  <div class="module">
+
+   <small>MODUL 01 · ORALCHIRURGIE</small>
+
+   <strong>Odontogene Abszesse</strong>
+
+   <p>
+    Ein Patient stellt sich am Abend mit einer
+    schmerzhaften Schwellung vor.
+   </p>
+
+   <small>
+    Technischer Prototyp · Untersuchungsraum
+   </small>
+
+  </div>
+
+  <div class="actions">
+   <button id="vr" class="primary" disabled>
+    VR wird geprüft …
+   </button>
+
+   <button id="desktop" disabled>
+    Am Bildschirm starten
+   </button>
+  </div>
+
+  <div id="status">3D-Umgebung wird geladen …</div>
+
+  <p>
+   <small>
+    Version 0.1 · Entwicklungsversion<br>
+    Ausschließlich fiktive Patientendaten.
+    Noch nicht für die klinische Lehre freigegeben.
+   </small>
+  </p>
+
+ </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+
+if(!window.THREE){
+ $("status").textContent=
+  "Die Grafikbibliothek konnte nicht geladen werden. "+
+  "Bitte Internetverbindung prüfen.";
+ throw Error("Three.js fehlt");
+}
+
+const T=THREE;
+
+const scene=new T.Scene();
+
+scene.background=new T.Color(0xcadce4);
+
+const renderer=new T.WebGLRenderer({
+ canvas:$("scene"),
+ antialias:true,
+ powerPreference:"high-performance"
+});
+
+renderer.setPixelRatio(
+ Math.min(devicePixelRatio,1.5)
 );
 
-const player = new THREE.Group();
+renderer.setSize(innerWidth,innerHeight,false);
 
-scene.add(player);
-player.add(camera);
+renderer.outputEncoding=T.sRGBEncoding;
 
-player.position.set(0, 0, 3.0);
-camera.position.set(0, 1.65, 0);
-camera.rotation.order = "YXZ";
+renderer.xr.enabled=true;
 
-const renderer = new THREE.WebGLRenderer({
-    antialias: true,
-    powerPreference: "high-performance"
-});
+renderer.xr.setReferenceSpaceType("local-floor");
 
-renderer.setSize(innerWidth, innerHeight);
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
-renderer.xr.enabled = true;
-renderer.outputColorSpace = THREE.SRGBColorSpace;
+const camera=new T.PerspectiveCamera(
+ 72,innerWidth/innerHeight,.025,60
+);
 
-document.body.appendChild(renderer.domElement);
+camera.rotation.order="YXZ";
 
-const status = document.getElementById("status");
-const vrButton = document.getElementById("vr");
+const rig=new T.Group();
 
-const interactive = [];
+scene.add(rig);
 
-// ------------------------------------------
-// MATERIALIEN
-// ------------------------------------------
+rig.add(camera);
 
-function material(color, metalness = 0, roughness = 0.6) {
-    return new THREE.MeshStandardMaterial({
-        color,
-        metalness,
-        roughness
-    });
+const clock=new T.Clock();
+
+let active=false;
+let session=null;
+let monitorActive=false;
+let interviewed=false;
+
+let yaw=0;
+let pitch=-.12;
+
+function resetView(){
+ rig.position.set(0,0,0);
+ camera.position.set(0,1.56,.35);
+ yaw=0;
+ pitch=-.12;
+ camera.rotation.set(pitch,yaw,0);
 }
 
-const white = material(0xf4f7f8);
-const floorMat = material(0xb4c5ca);
-const dark = material(0x243d4f);
-const teal = material(0x087f83);
-const cushion = material(0x168d91);
-const steel = material(0xa6b5bb, 0.6, 0.3);
-const toothMat = material(0xfff3d8);
-const rootMat = material(0xe8d4ae);
+resetView();
 
-const lightMat = new THREE.MeshBasicMaterial({
-    color: 0xf4ffff
-});
+const mat=(color,metalness=0,roughness=.65)=>
+ new T.MeshStandardMaterial({
+  color,metalness,roughness
+ });
 
-const accentMat = new THREE.MeshBasicMaterial({
-    color: 0x27e0c2
-});
+const basic=color=>
+ new T.MeshBasicMaterial({color});
 
-// ------------------------------------------
-// GEOMETRIEFUNKTIONEN
-// ------------------------------------------
+const white=mat(0xf4f6f6);
+const wall=mat(0xe8eeee);
+const floor=mat(0xb8c9cd);
+const steel=mat(0xa8b7bd,.45,.3);
+const dark=mat(0x213c49);
+const petrol=mat(0x096b72);
+const fabric=mat(0x237f84,0,.85);
+const skin=mat(0xd9a582);
+const hair=mat(0x463128);
+const shirt=mat(0x526e83);
+const trouser=mat(0x344654);
+const rubber=mat(0x28373e);
+const light=basic(0xf1ffff);
 
-function box(w, h, d, mat, x, y, z, parent = scene) {
-    const obj = new THREE.Mesh(
-        new THREE.BoxGeometry(w, h, d),
-        mat
-    );
-
-    obj.position.set(x, y, z);
-    parent.add(obj);
-
-    return obj;
+function group(parent=scene){
+ const g=new T.Group();
+ parent.add(g);
+ return g;
 }
 
-function cylinder(
-    top, bottom, height, mat, x, y, z,
-    parent = scene
-) {
-    const obj = new THREE.Mesh(
-        new THREE.CylinderGeometry(
-            top, bottom, height, 32
-        ),
-        mat
-    );
-
-    obj.position.set(x, y, z);
-    parent.add(obj);
-
-    return obj;
+function add(geometry,material,x,y,z,parent=scene){
+ const o=new T.Mesh(geometry,material);
+ o.position.set(x,y,z);
+ parent.add(o);
+ return o;
 }
 
-function sphere(
-    radius, mat, x, y, z,
-    parent = scene
-) {
-    const obj = new THREE.Mesh(
-        new THREE.SphereGeometry(radius, 32, 20),
-        mat
-    );
-
-    obj.position.set(x, y, z);
-    parent.add(obj);
-
-    return obj;
+function box(w,h,d,m,x,y,z,parent=scene){
+ return add(
+  new T.BoxGeometry(w,h,d),
+  m,x,y,z,parent
+ );
 }
 
-// ------------------------------------------
-// BELEUCHTUNG
-// ------------------------------------------
+function ball(rx,ry,rz,m,x,y,z,parent=scene){
+ const b=add(
+  new T.SphereGeometry(1,24,16),
+  m,x,y,z,parent
+ );
+ b.scale.set(rx,ry,rz);
+ return b;
+}
+
+function cylinder(r1,r2,h,m,x,y,z,parent=scene){
+ return add(
+  new T.CylinderGeometry(r1,r2,h,24),
+  m,x,y,z,parent
+ );
+}
+
+function rod(a,b,r,m,parent=scene){
+ const start=new T.Vector3(...a);
+ const end=new T.Vector3(...b);
+ const middle=start.clone().lerp(end,.5);
+ const axis=end.clone().sub(start);
+
+ const o=cylinder(
+  r,r,axis.length(),m,
+  middle.x,middle.y,middle.z,parent
+ );
+
+ o.quaternion.setFromUnitVectors(
+  new T.Vector3(0,1,0),
+  axis.normalize()
+ );
+
+ return o;
+}
+
+function rounded(w,h,d,r,m,x,y,z,parent=scene){
+
+ const s=new T.Shape();
+
+ const a=-w/2,b=-h/2;
+
+ s.moveTo(a+r,b);
+ s.lineTo(a+w-r,b);
+ s.quadraticCurveTo(a+w,b,a+w,b+r);
+ s.lineTo(a+w,b+h-r);
+ s.quadraticCurveTo(a+w,b+h,a+w-r,b+h);
+ s.lineTo(a+r,b+h);
+ s.quadraticCurveTo(a,b+h,a,b+h-r);
+ s.lineTo(a,b+r);
+ s.quadraticCurveTo(a,b,a+r,b);
+
+ const g=new T.ExtrudeGeometry(s,{
+  depth:d,
+  bevelEnabled:true,
+  bevelSegments:3,
+  steps:1,
+  bevelSize:Math.min(.012,r*.25),
+  bevelThickness:.008
+ });
+
+ g.translate(0,0,-d/2);
+
+ return add(g,m,x,y,z,parent);
+}
+
+// Beleuchtung
 
 scene.add(
-    new THREE.HemisphereLight(
-        0xffffff,
-        0xb8c9d6,
-        2.0
-    )
+ new T.HemisphereLight(
+  0xfffffb,0x9aaeb8,1.05
+ )
 );
 
-const daylight = new THREE.DirectionalLight(
-    0xffffff,
-    1.7
+const sun=new T.DirectionalLight(
+ 0xfff4e6,1.15
 );
 
-daylight.position.set(3, 6, 4);
-scene.add(daylight);
+sun.position.set(-3,5,3);
 
-// ------------------------------------------
-// RAUM – 10 x 8 METER
-// ------------------------------------------
+scene.add(sun);
 
-const floor = box(
-    10, 0.12, 8,
-    floorMat,
-    0, -0.06, 0
+const fill=new T.DirectionalLight(
+ 0xd9f2ff,.52
 );
 
-box(10, 0.12, 8, white, 0, 3.26, 0);
-box(10, 3.2, 0.12, white, 0, 1.6, -4);
-box(10, 3.2, 0.12, white, 0, 1.6, 4);
-box(0.12, 3.2, 8, white, -5, 1.6, 0);
-box(0.12, 3.2, 8, white, 5, 1.6, 0);
+fill.position.set(3,2,-2);
 
-// Akzentwand
+scene.add(fill);
 
-box(
-    9.8, 2.1, 0.04,
-    dark,
-    0, 1.95, -3.92
-);
+// Raum
 
-box(
-    9.8, 0.035, 0.05,
-    accentMat,
-    0, 0.89, -3.88
-);
+box(7,.08,7,floor,0,-.04,-1);
 
-// Deckenleuchten
+box(7,.08,7,white,0,3.16,-1);
 
-for (let x of [-3.2, 0, 3.2]) {
-    for (let z of [-2.2, 0, 2.2]) {
-        box(
-            1.65, 0.025, 0.7,
-            lightMat,
-            x, 3.18, z
-        );
-    }
+box(7,3.2,.09,wall,0,1.6,-4.5);
+
+box(7,3.2,.09,wall,0,1.6,2.5);
+
+box(.09,3.2,7,wall,-3.5,1.6,-1);
+
+box(.09,3.2,7,wall,3.5,1.6,-1);
+
+box(6.9,.13,.04,steel,0,.065,-4.43);
+
+for(const x of [-2.2,0,2.2]){
+ for(const z of [-3,-.8,1.3]){
+
+  box(1.6,.04,.68,white,x,3.10,z);
+
+  box(1.48,.014,.58,light,x,3.07,z);
+
+ }
 }
 
 // Schrankwand
 
-for (let i = 0; i < 7; i++) {
-    const x = -3.9 + i * 1.3;
+for(let i=0;i<8;i++){
 
-    box(
-        1.26, 0.78, 0.48,
-        white,
-        x, 0.39, -3.63
-    );
+ const x=-2.8+i*.8;
 
-    box(
-        0.32, 0.035, 0.04,
-        steel,
-        x, 0.65, -3.37
-    );
+ box(.785,.82,.56,white,x,.43,-4.13);
+
+ for(let j=0;j<3;j++){
+
+  box(
+   .76,.245,.035,
+   white,x,.18+j*.26,-3.835
+  );
+
+  box(
+   .28,.014,.022,
+   steel,x,.27+j*.26,-3.805
+  );
+
+ }
+
+ if(i<3||i>4){
+
+  box(.78,.68,.37,white,x,1.83,-4.26);
+
+  box(.025,.26,.035,steel,x+.29,1.82,-4.05);
+
+ }
+
 }
 
-box(
-    9.1, 0.06, 0.58,
-    steel,
-    0, 0.81, -3.6
+box(6.5,.055,.67,steel,0,.88,-4.1);
+
+box(6.5,.023,.68,white,0,.915,-4.1);
+
+box(6.45,.025,.025,petrol,0,.95,-4.39);
+
+// Waschbecken
+
+ball(.35,.065,.20,white,-1.75,.95,-4.1);
+
+ball(.29,.022,.15,steel,-1.75,1.0,-4.1);
+
+rod(
+ [-1.75,.92,-4.34],
+ [-1.75,1.25,-4.34],
+ .018,steel
 );
+
+rod(
+ [-1.75,1.25,-4.34],
+ [-1.75,1.25,-4.11],
+ .018,steel
+);
+
+// Wandspender
+
+for(let i=0;i<2;i++){
+
+ rounded(
+  .15,.27,.1,.025,
+  white,-2.4+i*.21,1.28,-4.32
+ );
+
+ box(
+  .10,.06,.01,
+  petrol,-2.4+i*.21,1.3,-4.26
+ );
+
+}
 
 // Fenster
 
-for (let z of [-2.4, 0, 2.4]) {
-    box(
-        0.05, 1.8, 1.8,
-        dark,
-        -4.91, 1.9, z
-    );
+for(let i=0;i<3;i++){
 
-    box(
-        0.055, 1.68, 1.68,
-        new THREE.MeshBasicMaterial({
-            color: 0xc8eafa
-        }),
-        -4.87, 1.9, z
-    );
+ const z=-2.8+i*1.8;
+
+ box(.045,1.75,1.6,dark,-3.42,1.9,z);
+
+ box(
+  .055,1.62,1.48,
+  basic(0x7797ad),-3.375,1.9,z
+ );
+
+ box(.065,1.62,.035,white,-3.33,1.9,z);
+
+ box(.065,.035,1.48,white,-3.33,2.1,z);
+
 }
 
-// ------------------------------------------
-// BEHANDLUNGSSTUHL
-// ------------------------------------------
+// Behandlungsstuhl
 
-cylinder(
-    0.45, 0.55, 0.12,
-    steel,
-    0, 0.06, -0.75
+const chair=group();
+
+chair.position.z=-1.85;
+
+cylinder(.40,.49,.10,steel,0,.05,0,chair);
+
+cylinder(.18,.24,.46,white,0,.33,0,chair);
+
+cylinder(.16,.16,.13,steel,0,.54,0,chair);
+
+const seat=rounded(
+ .61,.59,.12,.10,
+ fabric,0,.61,.09,chair
 );
 
-cylinder(
-    0.19, 0.23, 0.56,
-    white,
-    0, 0.4, -0.75
+seat.rotation.x=-Math.PI/2;
+
+const backrest=rounded(
+ .57,.83,.1,.11,
+ fabric,0,1.04,-.22,chair
 );
 
-box(
-    0.78, 0.18, 1.05,
-    cushion,
-    0, 0.76, -0.55
+backrest.rotation.x=-.22;
+
+rounded(
+ .32,.25,.105,.075,
+ fabric,0,1.47,-.34,chair
 );
 
-const backrest = box(
-    0.72, 0.16, 1.04,
-    cushion,
-    0, 1.05, -1.4
+const legs=rounded(
+ .52,.62,.085,.08,
+ fabric,0,.42,.52,chair
 );
 
-backrest.rotation.x = 0.55;
+legs.rotation.x=-.86;
 
-const headrest = box(
-    0.43, 0.17, 0.37,
-    cushion,
-    0, 1.37, -1.97
-);
+for(const side of [-1,1]){
 
-headrest.rotation.x = 0.55;
+ rod(
+  [side*.31,.61,.03],
+  [side*.31,.82,.03],
+  .024,steel,chair
+ );
 
-const legrest = box(
-    0.65, 0.14, 0.77,
-    cushion,
-    0, 0.56, 0.26
-);
+ const arm=rounded(
+  .09,.39,.045,.035,
+  dark,side*.31,.82,.09,chair
+ );
 
-legrest.rotation.x = 0.45;
+ arm.rotation.x=-Math.PI/2;
 
-for (let x of [-0.47, 0.47]) {
-    box(
-        0.1, 0.09, 0.65,
-        dark,
-        x, 0.99, -0.62
-    );
 }
 
-// ------------------------------------------
-// BEHANDLUNGSLEUCHTE
-// ------------------------------------------
+// Behandlungsleuchte
 
-cylinder(
-    0.045, 0.045, 1.5,
-    steel,
-    0.83, 1.6, -1.25
+rod(
+ [.72,.1,-2.05],
+ [.72,2.38,-2.05],
+ .035,white
 );
 
-box(
-    0.85, 0.065, 0.065,
-    white,
-    0.42, 2.35, -1.25
+rod(
+ [.72,2.38,-2.05],
+ [.72,2.38,-1.35],
+ .04,steel
 );
 
-cylinder(
-    0.29, 0.32, 0.12,
-    white,
-    0, 2.25, -1.25
+rod(
+ [.72,2.38,-1.35],
+ [.15,2.38,-1.35],
+ .043,white
 );
 
-cylinder(
-    0.26, 0.26, 0.015,
-    lightMat,
-    0, 2.18, -1.25
-);
+const lamp=group();
 
-// ------------------------------------------
-// ANATOMIETISCH
-// ------------------------------------------
+lamp.position.set(.15,2.22,-1.35);
 
-cylinder(
-    0.48, 0.53, 0.86,
-    dark,
-    -2.6, 0.43, -0.2
-);
+lamp.rotation.x=-.18;
 
-cylinder(
-    0.68, 0.68, 0.1,
-    white,
-    -2.6, 0.91, -0.2
-);
+cylinder(.24,.26,.095,white,0,0,0,lamp);
 
-cylinder(
-    0.55, 0.55, 0.018,
-    accentMat,
-    -2.6, 0.97, -0.2
-);
+cylinder(.23,.23,.018,dark,0,-.052,0,lamp);
 
-// Schematisches Zahnmodell.
-// Kein anatomisch validiertes Lehrmodell.
+for(let i=0;i<7;i++){
 
-const tooth = new THREE.Group();
+ const a=i*Math.PI*2/7;
 
-tooth.position.set(-2.6, 1.65, -0.2);
-scene.add(tooth);
+ cylinder(
+  .042,.048,.018,
+  light,
+  Math.cos(a)*.145,
+  -.068,
+  Math.sin(a)*.145,
+  lamp
+ );
 
-const crown = sphere(
-    0.31, toothMat,
-    0, 0.18, 0, tooth
-);
-
-crown.scale.set(1, 0.85, 0.9);
-
-for (let x of [-0.13, 0.13]) {
-    for (let z of [-0.1, 0.1]) {
-        sphere(
-            0.15, toothMat,
-            x, 0.32, z, tooth
-        );
-    }
 }
 
-for (let x of [-0.13, 0.13]) {
-    const root = cylinder(
-        0.125, 0.025, 0.49,
-        rootMat,
-        x, -0.18, 0, tooth
-    );
+cylinder(.052,.052,.02,light,0,-.07,0,lamp);
 
-    root.rotation.z = x * 1.3;
+// Patient
+
+const patient=group(chair);
+
+const pelvis=ball(
+ .195,.11,.16,
+ trouser,0,.72,.04,patient
+);
+
+const torso=ball(
+ .215,.30,.14,
+ shirt,0,1.025,-.065,patient
+);
+
+torso.rotation.x=-.13;
+
+for(const side of [-1,1]){
+
+ const x=side*.103;
+
+ rod(
+  [x,.73,.05],[x,.66,.40],
+  .087,trouser,patient
+ );
+
+ rod(
+  [x,.66,.40],[x,.27,.69],
+  .059,trouser,patient
+ );
+
+ ball(.078,.078,.078,trouser,x,.66,.40,patient);
+
+ ball(.073,.063,.145,rubber,x,.23,.77,patient);
+
+ const shoulder=[side*.19,1.195,-.09];
+ const elbow=[side*.265,.93,-.025];
+ const wrist=[side*.26,.89,.20];
+
+ ball(
+  .079,.079,.075,
+  shirt,...shoulder,patient
+ );
+
+ rod(shoulder,elbow,.061,shirt,patient);
+
+ ball(.055,.055,.055,skin,...elbow,patient);
+
+ rod(elbow,wrist,.043,skin,patient);
+
+ ball(
+  .046,.025,.065,
+  skin,side*.26,.89,.245,patient
+ );
+
+ for(let j=0;j<4;j++){
+
+  const fx=side*.26+(j-1.5)*.018;
+
+  rod(
+   [fx,.886,.267],
+   [fx,.866,.325-Math.abs(j-1.5)*.012],
+   .008,skin,patient
+  );
+
+ }
+
+ rod(
+  [side*.23,.89,.245],
+  [side*.205,.882,.285],
+  .012,skin,patient
+ );
+
 }
 
-let toothRotating = true;
+cylinder(.052,.063,.14,skin,0,1.31,-.13,patient);
 
-tooth.traverse(obj => {
-    if (obj.isMesh) {
-        interactive.push(obj);
-        obj.userData.action = () => {
-            toothRotating = !toothRotating;
-            tooth.rotation.y += Math.PI / 4;
-            status.textContent = "Anatomiemodell ausgewählt";
-        };
-    }
+const head=group(patient);
+
+head.position.set(0,1.465,-.155);
+
+ball(.093,.12,.098,skin,0,.014,0,head);
+
+ball(.077,.075,.085,skin,0,-.043,.012,head);
+
+ball(.054,.033,.045,skin,0,-.086,.057,head);
+
+const scalp=add(
+ new T.SphereGeometry(
+  1,32,20,0,Math.PI*2,0,1.38
+ ),
+ hair,0,.025,-.007,head
+);
+
+scalp.scale.set(.098,.118,.102);
+
+scalp.rotation.x=-.27;
+
+const eyes=[];
+
+for(const side of [-1,1]){
+
+ const x=.034*side;
+
+ ball(.014,.025,.012,skin,side*.092,0,0,head);
+
+ const eye=group(head);
+
+ eye.position.set(x,.015,.088);
+
+ ball(.015,.008,.007,white,0,0,0,eye);
+
+ ball(.006,.006,.003,mat(0x52707d),0,0,.006,eye);
+
+ ball(.003,.003,.002,dark,0,0,.008,eye);
+
+ ball(.0015,.0015,.001,white,.002,.002,.01,eye);
+
+ eyes.push(eye);
+
+ const brow=ball(
+  .018,.0028,.0035,
+  hair,x,.034,.088,head
+ );
+
+ brow.rotation.z=-side*.12;
+
+}
+
+ball(.011,.023,.014,skin,0,-.004,.094,head);
+
+ball(.014,.009,.013,skin,0,-.02,.102,head);
+
+const lip=mat(0xb97468);
+
+ball(.025,.004,.006,lip,0,-.048,.095,head);
+
+const mouth=ball(
+ .023,.002,.005,
+ mat(0x5a2627),0,-.053,.098,head
+);
+
+const lowerLip=ball(
+ .024,.004,.006,
+ lip,0,-.058,.095,head
+);
+
+// Fiktiver äußerer Befund
+
+const swelling=ball(
+ .027,.029,.026,
+ mat(0xd48c79),
+ .068,-.057,.055,head
+);
+
+// ZFA
+
+const assistant=group();
+
+assistant.position.set(-.78,0,-2.32);
+
+const scrubs=mat(0x4b9caa);
+
+ball(.195,.39,.135,scrubs,0,1.08,0,assistant);
+
+cylinder(.047,.053,.11,skin,0,1.44,0,assistant);
+
+ball(.095,.125,.10,skin,0,1.60,0,assistant);
+
+ball(.106,.10,.103,hair,0,1.65,-.035,assistant);
+
+for(const s of [-1,1]){
+
+ rod(
+  [s*.09,.84,0],
+  [s*.105,.12,0],
+  .07,scrubs,assistant
+ );
+
+ ball(
+  .075,.055,.13,
+  white,s*.105,.065,.04,assistant
+ );
+
+ rod(
+  [s*.16,1.34,0],
+  [s*.22,1.05,.02],
+  .052,scrubs,assistant
+ );
+
+ rod(
+  [s*.22,1.05,.02],
+  [s*.15,.88,.15],
+  .038,skin,assistant
+ );
+
+ ball(.014,.008,.006,white,s*.033,1.61,.09,assistant);
+
+ ball(.005,.005,.003,dark,s*.033,1.61,.095,assistant);
+
+}
+
+rounded(.095,.052,.008,.008,white,.085,1.26,.117,assistant);
+
+assistant.rotation.y=.27;
+
+// Interaktive Tafeln
+
+const targets=[];
+
+function panel(w,h,mw,x,y,z,ry,rx){
+
+ const c=document.createElement("canvas");
+
+ c.width=w;
+ c.height=h;
+
+ const tex=new T.CanvasTexture(c);
+
+ tex.encoding=T.sRGBEncoding;
+
+ tex.minFilter=T.LinearFilter;
+
+ tex.generateMipmaps=false;
+
+ const mesh=add(
+  new T.PlaneGeometry(mw,mw*h/w),
+  new T.MeshBasicMaterial({map:tex}),
+  x,y,z
+ );
+
+ mesh.rotation.set(rx,ry,0,"YXZ");
+
+ const p={
+  c,
+  ctx:c.getContext("2d"),
+  tex,
+  mesh,
+  buttons:[]
+ };
+
+ mesh.userData.panel=p;
+
+ targets.push(mesh);
+
+ return p;
+}
+
+const desk=panel(
+ 1000,1180,.60,
+ -.61,1.26,-.81,.62,-.16
+);
+
+const monitor=panel(
+ 1000,620,.48,
+ .65,1.12,-.89,-.54,-.2
+);
+
+const radiology=panel(
+ 1000,760,.52,
+ .77,1.63,-1.26,-.48,0
+);
+
+function text(c,s,x,y,size,color,weight=400){
+ c.fillStyle=color;
+ c.font=weight+" "+size+"px Arial";
+ c.fillText(s,x,y);
+}
+
+function paintDesk(){
+
+ const c=desk.ctx;
+
+ c.fillStyle="#f8fbfc";
+ c.fillRect(0,0,1000,1180);
+
+ c.fillStyle="#096b72";
+ c.fillRect(0,0,1000,126);
+
+ text(c,"VIRTUELLE ZAHNMEDIZIN",48,78,35,"white",700);
+
+ text(c,"Patientenaufnahme",48,207,51,"#142d38",700);
+
+ text(c,"Samstag · 19:42 Uhr",48,263,32,"#657c87");
+
+ text(c,"Herr K. · 38 Jahre",48,341,39,"#142d38",600);
+
+ text(c,"Schmerzhafte Schwellung",48,399,35,"#657c87");
+
+ desk.buttons=[];
+
+ function button(label,y,fn,done=false){
+
+  c.fillStyle=done?"#d6eee8":"#e5eff1";
+
+  c.fillRect(48,y,904,113);
+
+  text(c,label,82,y+69,34,"#096b72",600);
+
+  text(c,done?"✓":"›",882,y+73,43,"#096b72",600);
+
+  desk.buttons.push({
+   x:48,y,w:904,h:113,fn
+  });
+
+ }
+
+ button(
+  "Patienten befragen",462,
+  ()=>{
+   interviewed=true;
+   speakPatient();
+   paintDesk();
+  },interviewed
+ );
+
+ button(
+  "Vitalmonitor aktivieren",596,
+  ()=>{
+   monitorActive=true;
+   paintMonitor();
+   paintDesk();
+  },monitorActive
+ );
+
+ button(
+  "Mundöffnung untersuchen",730,
+  ()=>{
+   openUntil=performance.now()+4500;
+  }
+ );
+
+ if(interviewed){
+
+  text(c,"Patient:",48,925,32,"#096b72",600);
+
+  text(c,"„Unten links tut es seit Tagen weh.",48,987,32,"#142d38");
+
+  text(c,"Jetzt ist die Backe dick geworden.“",48,1037,32,"#142d38");
+
+ }
+
+ text(
+  c,"Technischer Prototyp · Keine klinische Bewertung",
+  48,1134,25,"#657c87"
+ );
+
+ desk.tex.needsUpdate=true;
+
+}
+
+function paintMonitor(){
+
+ const c=monitor.ctx;
+
+ c.fillStyle="#091b25";
+ c.fillRect(0,0,1000,620);
+
+ text(c,"PATIENTENMONITOR",40,69,36,"#9bb9c5",600);
+
+ if(!monitorActive){
+
+  text(c,"Monitoring nicht aktiviert",40,302,44,"#b9cdd5");
+
+ }else{
+
+  const values=[
+   ["Herzfrequenz","88 /min","#55e4a2"],
+   ["SpO₂","98 %","#59cff5"],
+   ["Blutdruck","128/78","#f3a8db"],
+   ["Temperatur","37,8 °C","#ffbf73"]
+  ];
+
+  values.forEach((v,i)=>{
+
+   const x=42+(i%2)*480;
+   const y=155+Math.floor(i/2)*217;
+
+   text(c,v[0],x,y,32,"#a8c0cb");
+
+   text(c,v[1],x,y+93,67,v[2],600);
+
+  });
+
+ }
+
+ text(c,"Simulierte Werte",40,586,25,"#7896a4");
+
+ monitor.tex.needsUpdate=true;
+
+}
+
+function paintRadiology(){
+
+ const c=radiology.ctx;
+
+ c.fillStyle="#102735";
+
+ c.fillRect(0,0,1000,760);
+
+ text(c,"BILDGEBUNG",46,83,39,"#8adbd1",600);
+
+ c.strokeStyle="#2d4d5c";
+ c.lineWidth=2;
+
+ for(let i=0;i<12;i++){
+
+  c.beginPath();
+
+  c.moveTo(45+i*80,136);
+  c.lineTo(45+i*80,644);
+
+  c.stroke();
+
+ }
+
+ text(c,"Keine Aufnahme",64,355,52,"#dce9ed",600);
+
+ text(c,"Diagnostik noch nicht angefordert",64,421,33,"#9ab4c0");
+
+ text(c,"Modul in Entwicklung",46,704,27,"#8adbd1");
+
+ radiology.tex.needsUpdate=true;
+
+}
+
+paintDesk();
+paintMonitor();
+paintRadiology();
+
+let openUntil=0;
+
+function speakPatient(){
+
+ if(!window.speechSynthesis)return;
+
+ try{
+
+  speechSynthesis.cancel();
+
+  const u=new SpeechSynthesisUtterance(
+   "Unten links tut es seit Tagen weh. "+
+   "Jetzt ist die Backe dick geworden."
+  );
+
+  u.lang="de-DE";
+
+  u.pitch=.85;
+
+  u.rate=.95;
+
+  speechSynthesis.speak(u);
+
+ }catch(e){}
+
+}
+
+// Raycasting
+
+const ray=new T.Raycaster();
+
+function act(){
+
+ if(!active)return;
+
+ const hit=ray.intersectObjects(targets,false)[0];
+
+ if(!hit)return;
+
+ const p=hit.object.userData.panel;
+
+ const x=hit.uv.x*p.c.width;
+ const y=(1-hit.uv.y)*p.c.height;
+
+ const b=p.buttons.find(b=>
+  x>=b.x&&x<=b.x+b.w&&
+  y>=b.y&&y<=b.y+b.h
+ );
+
+ if(b)b.fn();
+
+}
+
+// VR-Controller
+
+const controllerList=[];
+
+const matrix=new T.Matrix4();
+
+for(let i=0;i<2;i++){
+
+ const hand=renderer.xr.getController(i);
+
+ rig.add(hand);
+
+ const line=new T.Line(
+  new T.BufferGeometry().setFromPoints([
+   new T.Vector3(0,0,0),
+   new T.Vector3(0,0,-1)
+  ]),
+  new T.LineBasicMaterial({color:0x21bfae})
+ );
+
+ line.scale.z=2;
+
+ hand.add(line);
+
+ hand.addEventListener("select",()=>{
+
+  matrix.extractRotation(hand.matrixWorld);
+
+  ray.ray.origin.setFromMatrixPosition(hand.matrixWorld);
+
+  ray.ray.direction
+   .set(0,0,-1)
+   .applyMatrix4(matrix)
+   .normalize();
+
+  act();
+
+ });
+
+ controllerList.push(hand);
+
+}
+
+// Desktopsteuerung
+
+const keys={};
+
+let pointer=null;
+
+const canvas=$("scene");
+
+window.addEventListener("keydown",e=>{
+
+ keys[e.code]=true;
+
+ if(e.code==="KeyR"&&!renderer.xr.isPresenting){
+  resetView();
+ }
+
 });
 
-// ------------------------------------------
-// INSTRUMENTENTISCH
-// ------------------------------------------
+window.addEventListener("keyup",e=>{
+ keys[e.code]=false;
+});
 
-box(
-    1.22, 0.055, 0.65,
-    steel,
-    2.35, 0.98, -0.35
-);
+window.addEventListener("blur",()=>{
+ for(const k in keys)keys[k]=false;
+});
 
-cylinder(
-    0.045, 0.045, 0.9,
-    steel,
-    2.35, 0.5, -0.35
-);
+canvas.addEventListener("pointerdown",e=>{
 
-box(
-    0.85, 0.06, 0.48,
-    dark,
-    2.35, 0.06, -0.35
-);
+ if(!active||renderer.xr.isPresenting)return;
 
-box(
-    0.8, 0.018, 0.42,
-    white,
-    2.35, 1.02, -0.35
-);
+ pointer={
+  x:e.clientX,
+  y:e.clientY,
+  yaw,pitch,
+  drag:false
+ };
 
-// Schematischer Mundspiegel
+ canvas.setPointerCapture(e.pointerId);
 
-const mirror = new THREE.Group();
+});
 
-mirror.position.set(2.35, 1.05, -0.35);
-scene.add(mirror);
+canvas.addEventListener("pointermove",e=>{
 
-const handle = cylinder(
-    0.009, 0.009, 0.21,
-    steel,
-    0, 0, 0, mirror
-);
+ if(!pointer)return;
 
-handle.rotation.z = Math.PI / 2;
+ const dx=e.clientX-pointer.x;
+ const dy=e.clientY-pointer.y;
 
-cylinder(
-    0.033, 0.033, 0.008,
-    steel,
-    0.134, 0, 0, mirror
-);
+ if(Math.abs(dx)+Math.abs(dy)>5)pointer.drag=true;
 
-// ------------------------------------------
-// INTERAKTIVER LEHRMONITOR
-// ------------------------------------------
+ if(pointer.drag){
 
-const displayCanvas = document.createElement("canvas");
+  yaw=pointer.yaw-dx*.0035;
 
-displayCanvas.width = 1536;
-displayCanvas.height = 768;
+  pitch=T.MathUtils.clamp(
+   pointer.pitch-dy*.0035,-1.25,1.1
+  );
 
-const ctx = displayCanvas.getContext("2d");
+  camera.rotation.set(pitch,yaw,0);
 
-const displayTexture = new THREE.CanvasTexture(
-    displayCanvas
-);
+ }
 
-displayTexture.colorSpace = THREE.SRGBColorSpace;
+});
 
-const pages = [
-    {
-        title: "Odontogene Abszesse",
-        subtitle: "Modul 01 · Virtuelles Falltraining",
-        lines: [
-            "01    Anatomie",
-            "02    Klinische Diagnostik",
-            "03    Therapieplanung",
-            "04    Instrumenteninteraktion"
-        ]
-    },
-    {
-        title: "Interaktive Anatomie",
-        subtitle: "Station 01",
-        lines: [
-            "Anatomiemodell am linken Tisch",
-            "Modell auswählen und betrachten",
-            "Schematische Demonstration",
-            "Medizinische Modelle folgen"
-        ]
-    },
-    {
-        title: "Klinische Diagnostik",
-        subtitle: "Station 02",
-        lines: [
-            "Patientenanamnese",
-            "Extra- und intraoraler Befund",
-            "Radiologische Bildgebung",
-            "Fallbibliothek in Vorbereitung"
-        ]
-    },
-    {
-        title: "Therapieplanung",
-        subtitle: "Station 03",
-        lines: [
-            "Klinische Entscheidungsfindung",
-            "Fallbasierte Lernfragen",
-            "Bewertung und Feedback",
-            "Inhalte noch nicht freigegeben"
-        ]
-    },
-    {
-        title: "Instrumenteninteraktion",
-        subtitle: "Station 04",
-        lines: [
-            "Virtueller Instrumententisch",
-            "Räumliche Orientierung",
-            "Schematische Instrumentenmodelle",
-            "Greifmechanik in Vorbereitung"
-        ]
-    }
-];
+canvas.addEventListener("pointerup",e=>{
 
-let page = 0;
+ if(!pointer)return;
 
-function updateMonitor() {
+ if(!pointer.drag){
 
-    const data = pages[page];
+  ray.setFromCamera(
+   {
+    x:e.clientX/innerWidth*2-1,
+    y:1-e.clientY/innerHeight*2
+   },camera
+  );
 
-    ctx.fillStyle = "#092638";
-    ctx.fillRect(0, 0, 1536, 768);
+  act();
 
-    ctx.fillStyle = "#23ddbf";
-    ctx.fillRect(0, 0, 18, 768);
+ }
 
-    ctx.font = "bold 34px Arial";
-    ctx.fillText(
-        "ORAL SURGERY VR",
-        75, 83
-    );
+ pointer=null;
 
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "bold 72px Arial";
-    ctx.fillText(data.title, 75, 190);
+});
 
-    ctx.fillStyle = "#93c7d4";
-    ctx.font = "36px Arial";
-    ctx.fillText(data.subtitle, 75, 255);
+canvas.addEventListener("pointercancel",()=>{
+ pointer=null;
+});
 
-    ctx.font = "44px Arial";
+// Start und Beenden
 
-    data.lines.forEach((line, i) => {
-        ctx.fillStyle = "#d7f3f5";
-        ctx.fillText(line, 100, 350 + i * 74);
-    });
+function begin(){
 
-    ctx.fillStyle = "#087f83";
-    ctx.fillRect(75, 635, 1380, 85);
+ active=true;
 
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "bold 36px Arial";
+ interviewed=false;
+ monitorActive=false;
+ openUntil=0;
 
-    ctx.fillText(
-        "Nächste Ansicht  →",
-        110, 690
-    );
+ paintDesk();
+ paintMonitor();
 
-    displayTexture.needsUpdate = true;
+ $("start").style.display="none";
+
+ const vr=renderer.xr.isPresenting;
+
+ $("toolbar").style.display=vr?"none":"flex";
+
+ $("help").style.display=vr?"none":"block";
+
 }
 
-updateMonitor();
+function menu(){
 
-box(
-    3.35, 1.73, 0.09,
-    dark,
-    0, 2.01, -3.8
-);
+ active=false;
 
-const monitor = new THREE.Mesh(
-    new THREE.PlaneGeometry(3.2, 1.6),
-    new THREE.MeshBasicMaterial({
-        map: displayTexture
-    })
-);
+ try{
+  speechSynthesis.cancel();
+ }catch(e){}
 
-monitor.position.set(0, 2.01, -3.74);
-scene.add(monitor);
+ resetView();
 
-interactive.push(monitor);
+ $("start").style.display="grid";
+ $("toolbar").style.display="none";
+ $("help").style.display="none";
 
-monitor.userData.action = () => {
-    page = (page + 1) % pages.length;
-    updateMonitor();
-    status.textContent = pages[page].title;
+}
+
+$("back").onclick=menu;
+
+$("desktop").disabled=false;
+
+$("desktop").onclick=()=>{
+ resetView();
+ begin();
 };
 
-// ------------------------------------------
-// INTERAKTION
-// ------------------------------------------
+$("vr").onclick=async()=>{
 
-const raycaster = new THREE.Raycaster();
+ try{
 
-function activate(ray, allowTeleport = false) {
+  const s=await navigator.xr.requestSession(
+   "immersive-vr",
+   {requiredFeatures:["local-floor"]}
+  );
 
-    const objects = allowTeleport
-        ? [...interactive, floor]
-        : interactive;
+  session=s;
 
-    const hits = ray.intersectObjects(objects, false);
+  s.addEventListener("end",()=>{
+   session=null;
+   menu();
+  });
 
-    if (!hits.length) return;
+  camera.position.set(0,0,0);
+  camera.rotation.set(0,0,0);
 
-    const hit = hits[0];
+  rig.position.set(0,0,0);
 
-    if (hit.object === floor) {
+  await renderer.xr.setSession(s);
 
-        const p = hit.point;
+  begin();
 
-        if (
-            Math.abs(p.x) < 4.4 &&
-            Math.abs(p.z) < 3.45
-        ) {
+ }catch(e){
 
-            // Einfache Sperrzonen für Möbel.
+  if(session){
+   try{await session.end();}catch(ignore){}
+  }
 
-            const occupied =
-                (Math.abs(p.x) < 0.8 &&
-                 p.z > -2.4 && p.z < 0.95) ||
+  resetView();
 
-                (Math.hypot(
-                    p.x + 2.6,
-                    p.z + 0.2
-                ) < 1.0) ||
+  $("status").textContent=
+   "VR-Start fehlgeschlagen: "+e.message;
 
-                (Math.abs(p.x - 2.35) < 0.9 &&
-                 Math.abs(p.z + 0.35) < 0.65) ||
+ }
 
-                p.z < -3;
+};
 
-            if (!occupied) {
+async function detectVR(){
 
-                const head = new THREE.Vector3();
+ try{
 
-                renderer.xr.getCamera()
-                    .getWorldPosition(head);
+  if(navigator.xr&&window.isSecureContext){
 
-                player.position.x += p.x - head.x;
-                player.position.z += p.z - head.z;
+   const available=
+    await navigator.xr.isSessionSupported("immersive-vr");
 
-            }
-        }
+   if(available){
 
-        return;
-    }
+    $("vr").disabled=false;
 
-    if (hit.object.userData.action) {
-        hit.object.userData.action();
-    }
+    $("vr").textContent="In VR starten";
+
+    $("status").textContent="VR-System bereit.";
+
+    return;
+
+   }
+
+  }
+
+ }catch(e){}
+
+ $("vr").textContent="VR nicht verfügbar";
+
+ $("status").textContent=
+  "Desktopmodus bereit. Für VR im Quest Browser "+
+  "über eine HTTPS-Adresse öffnen.";
+
 }
 
-// ------------------------------------------
-// VR-CONTROLLER
-// ------------------------------------------
+detectVR();
 
-for (let i = 0; i < 2; i++) {
+// Animation
 
-    const controller = renderer.xr.getController(i);
+const movement=new T.Vector3();
 
-    player.add(controller);
+renderer.setAnimationLoop(()=>{
 
-    const lineGeometry =
-        new THREE.BufferGeometry().setFromPoints([
-            new THREE.Vector3(0, 0, 0),
-            new THREE.Vector3(0, 0, -1)
-        ]);
+ const dt=Math.min(clock.getDelta(),.06);
 
-    const line = new THREE.Line(
-        lineGeometry,
-        new THREE.LineBasicMaterial({
-            color: 0x23e8ca
-        })
-    );
+ const now=performance.now();
 
-    line.scale.z = 5;
-    controller.add(line);
+ torso.scale.y=.30+.004*Math.sin(now*.002);
 
-    controller.addEventListener("selectstart", () => {
+ head.rotation.y=.045*Math.sin(now*.00065);
 
-        const origin = new THREE.Vector3();
-        const direction = new THREE.Vector3(0, 0, -1);
-        const rotation = new THREE.Quaternion();
+ head.rotation.x=.022*Math.sin(now*.0011);
 
-        controller.getWorldPosition(origin);
-        controller.getWorldQuaternion(rotation);
+ const blink=now%4700;
 
-        direction.applyQuaternion(rotation);
+ for(const eye of eyes){
 
-        raycaster.set(origin, direction);
+  eye.scale.y=blink<145
+   ?Math.max(.08,Math.abs(blink-72)/72)
+   :1;
 
-        activate(raycaster, true);
-    });
+ }
+
+ const speaking=
+  window.speechSynthesis&&speechSynthesis.speaking;
+
+ const opening=now<openUntil
+  ?.018
+  :speaking?.003+.004*Math.abs(Math.sin(now*.012)):.002;
+
+ mouth.scale.y+=
+  (opening-mouth.scale.y)*Math.min(1,dt*10);
+
+ lowerLip.position.y=-.056-mouth.scale.y;
+
+ assistant.rotation.y=.27+.025*Math.sin(now*.0008);
+
+ if(active&&!renderer.xr.isPresenting){
+
+  movement.set(
+   Number(!!keys.KeyD)-Number(!!keys.KeyA),
+   0,
+   Number(!!keys.KeyS)-Number(!!keys.KeyW)
+  );
+
+  movement.normalize();
+
+  movement.applyAxisAngle(
+   new T.Vector3(0,1,0),yaw
+  );
+
+  rig.position.addScaledVector(movement,dt*1.25);
+
+  rig.position.x=T.MathUtils.clamp(
+   rig.position.x,-2.8,2.8
+  );
+
+  rig.position.z=T.MathUtils.clamp(
+   rig.position.z,-3.6,1.6
+  );
+
+ }
+
+ renderer.render(scene,camera);
+
+});
+
+window.addEventListener("resize",()=>{
+
+ camera.aspect=innerWidth/innerHeight;
+
+ camera.updateProjectionMatrix();
+
+ renderer.setSize(innerWidth,innerHeight,false);
+
+});
+
 }
-
-// ------------------------------------------
-// DESKTOPSTEUERUNG
-// ------------------------------------------
-
-const keys = {};
-
-window.addEventListener("keydown", event => {
-
-    keys[event.code] = true;
-
-    if (
-        event.code === "KeyR" &&
-        !renderer.xr.isPresenting
-    ) {
-        player.position.set(0, 0, 3);
-        camera.rotation.set(0, 0, 0);
-    }
-});
-
-window.addEventListener("keyup", event => {
-    keys[event.code] = false;
-});
-
-let dragging = false;
-let moved = false;
-let lastX = 0;
-let lastY = 0;
-
-const canvas = renderer.domElement;
-
-canvas.addEventListener("pointerdown", event => {
-
-    if (renderer.xr.isPresenting) return;
-
-    dragging = true;
-    moved = false;
-
-    lastX = event.clientX;
-    lastY = event.clientY;
-
-    canvas.setPointerCapture(event.pointerId);
-});
-
-canvas.addEventListener("pointermove", event => {
-
-    if (!dragging || renderer.xr.isPresenting) return;
-
-    const dx = event.clientX - lastX;
-    const dy = event.clientY - lastY;
-
-    if (Math.abs(dx) + Math.abs(dy) > 2) {
-        moved = true;
-    }
-
-    camera.rotation.y -= dx * 0.003;
-    camera.rotation.x -= dy * 0.003;
-
-    camera.rotation.x = THREE.MathUtils.clamp(
-        camera.rotation.x,
-        -1.4,
-        1.4
-    );
-
-    lastX = event.clientX;
-    lastY = event.clientY;
-});
-
-canvas.addEventListener("pointerup", event => {
-
-    dragging = false;
-
-    if (moved || renderer.xr.isPresenting) return;
-
-    const pointer = new THREE.Vector2(
-        event.clientX / innerWidth * 2 - 1,
-        -(event.clientY / innerHeight) * 2 + 1
-    );
-
-    raycaster.setFromCamera(pointer, camera);
-
-    activate(raycaster);
-});
-
-// ------------------------------------------
-// WEBXR
-// ------------------------------------------
-
-let currentSession = null;
-
-async function checkVR() {
-
-    if (!window.isSecureContext || !navigator.xr) {
-        vrButton.textContent = "Desktopmodus";
-        status.textContent =
-            "Desktopmodus aktiv – VR benötigt WebXR und HTTPS";
-        return;
-    }
-
-    try {
-
-        const supported =
-            await navigator.xr.isSessionSupported(
-                "immersive-vr"
-            );
-
-        if (supported) {
-
-            vrButton.disabled = false;
-            vrButton.textContent = "VR-Lehrraum betreten";
-
-            status.textContent = "VR-System bereit";
-
-        } else {
-
-            vrButton.textContent = "Desktopmodus";
-            status.textContent = "Desktopmodus aktiv";
-        }
-
-    } catch (error) {
-
-        status.textContent = error.message;
-    }
-}
-
-vrButton.addEventListener("click", async () => {
-
-    if (currentSession) {
-        await currentSession.end();
-        return;
-    }
-
-    try {
-
-        const session =
-            await navigator.xr.requestSession(
-                "immersive-vr",
-                {
-                    requiredFeatures: ["local-floor"]
-                }
-            );
-
-        camera.rotation.set(0, 0, 0);
-        camera.position.set(0, 0, 0);
-        player.position.set(0, 0, 3);
-
-        renderer.xr.setReferenceSpaceType("local-floor");
-
-        await renderer.xr.setSession(session);
-
-        currentSession = session;
-
-        vrButton.textContent = "VR beenden";
-
-        session.addEventListener("end", () => {
-
-            currentSession = null;
-
-            camera.position.set(0, 1.65, 0);
-            camera.rotation.set(0, 0, 0);
-
-            player.position.set(0, 0, 3);
-
-            vrButton.textContent = "VR-Lehrraum betreten";
-        });
-
-    } catch (error) {
-
-        status.textContent = "VR-Fehler: " + error.message;
-    }
-});
-
-checkVR();
-
-// ------------------------------------------
-// ANIMATION
-// ------------------------------------------
-
-const clock = new THREE.Clock();
-
-renderer.setAnimationLoop(() => {
-
-    const delta = Math.min(clock.getDelta(), 0.05);
-
-    if (toothRotating) {
-        tooth.rotation.y += delta * 0.45;
-    }
-
-    if (!renderer.xr.isPresenting) {
-
-        const velocity = new THREE.Vector3();
-
-        if (keys.KeyW) velocity.z -= 1;
-        if (keys.KeyS) velocity.z += 1;
-        if (keys.KeyA) velocity.x -= 1;
-        if (keys.KeyD) velocity.x += 1;
-
-        velocity.normalize();
-
-        velocity.applyAxisAngle(
-            new THREE.Vector3(0, 1, 0),
-            camera.rotation.y
-        );
-
-        player.position.addScaledVector(
-            velocity,
-            delta * 2.2
-        );
-
-        player.position.x = THREE.MathUtils.clamp(
-            player.position.x, -4.5, 4.5
-        );
-
-        player.position.z = THREE.MathUtils.clamp(
-            player.position.z, -3.3, 3.5
-        );
-    }
-
-    renderer.render(scene, camera);
-});
-
-window.addEventListener("resize", () => {
-
-    camera.aspect = innerWidth / innerHeight;
-    camera.updateProjectionMatrix();
-
-    renderer.setSize(innerWidth, innerHeight);
-});
-
 </script>
-
 </body>
 </html>
