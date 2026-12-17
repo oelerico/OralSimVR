@@ -180,11 +180,17 @@ for(let i=0;i<2;i++){
 
  controller.add(line);
 
- const dot=ball(
-  .006,.006,.006,
-  flat(0x24dfc1),
-  0,0,-1,controller
- );
+ const dot = new T.Mesh(
+  new T.SphereGeometry(0.006, 16, 12),
+  new T.MeshBasicMaterial({
+    color: 0x24dfc1,
+    toneMapped: false
+  })
+);
+
+dot.position.set(0, 0, -1);
+
+controller.add(dot);
 
  dot.visible=false;
 
