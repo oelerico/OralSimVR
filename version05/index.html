@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Virtuelle Zahnmedizin – Version 0.5</title>
+<link rel="stylesheet" href="./style.css">
+<script type="importmap">
+{
+ "imports":{
+ "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+ }
+}
+</script>
+</head>
+<body>
+
+<canvas id="scene"></canvas>
+
+<div id="toolbar">
+ <div class="badge">Virtuelle Zahnmedizin · 0.5</div>
+ <button id="export" disabled>Ergebnis exportieren</button>
+ <button id="resetTablet">Tablet zurücksetzen</button>
+ <button id="exit">Hauptmenü</button>
+</div>
+
+<div id="help">
+ Maus: Auswahl · Ziehen: Umsehen · Shift + Ziehen: Tablet ·
+ WASD: Bewegen · R: Position · T: Tablet
+</div>
+
+<div id="intro">
+ <div class="card">
+  <div class="brand">INTERAKTIVE KLINISCHE LEHRE</div>
+  <h1>Virtuelle Zahnmedizin</h1>
+  <p>Zahnärztlicher Notdienst</p>
+
+  <div class="module">
+   <small>MODUL 01</small>
+   <strong>Schwellungen im Mund-, Kiefer- und Gesichtsbereich</strong>
+   <p>Sie übernehmen den nächsten Patienten.
+   Die Untersuchung und weitere Versorgung liegen in Ihrer Hand.</p>
+
+   <label for="workplace">Arbeitsumgebung</label>
+   <select id="workplace">
+    <option value="practice">Zahnärztliche Praxis</option>
+    <option value="clinic">Universitätsklinik</option>
+   </select>
+
+   <label for="caseSelect">Patientenfall</label>
+   <select id="caseSelect"></select>
+
+   <label for="voiceSelect">Patientenstimme</label>
+   <select id="voiceSelect">
+    <option value="">Automatisch</option>
+   </select>
+   <button id="sample">Stimme ausprobieren</button>
+  </div>
+
+  <label><input id="voice" type="checkbox" checked>
+  Sprachausgabe</label>
+  <label><input id="sound" type="checkbox" checked>
+  Monitorgeräusche</label>
+  <label><input id="captions" type="checkbox" checked>
+  Untertitel</label>
+
+  <div class="actions">
+   <button id="vr" class="primary" disabled>VR wird geprüft</button>
+   <button id="desktop" disabled>Am Bildschirm starten</button>
+  </div>
+
+  <div id="diagnostic">Anwendung wird geladen …</div>
+
+  <p><small>
+   Version 0.5 · Forschungsprototyp.
+   Fiktive Patientendaten. Medizinische Freigabe ausstehend.
+   Keine klinische Entscheidungssoftware.
+  </small></p>
+ </div>
+</div>
+
+<div id="error"></div>
+
+<script>
+window.showError=function(message){
+ const target=document.getElementById("error");
+ target.style.display="block";
+ target.textContent="Technischer Fehler: "+message;
+};
+window.addEventListener("error",e=>{
+ if(e.message)showError(e.message);
+});
+window.addEventListener("unhandledrejection",e=>{
+ showError(String(e.reason));
+});
+</script>
+<script type="module">
+import("./app.js").catch(e=>showError(e.message));
+</script>
+</body>
+</html>

@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<title>Funktionstest Version 0.5</title>
+<body style="font:16px system-ui;padding:30px">
+<h1>Funktionstest Version 0.5</h1>
+<pre id="out">Test wird gestartet …</pre>
+<script type="module">
+import {Simulation} from "../engine/simulation.js";
+import {cases} from "../cases/index.js";
+import {history} from "../clinical/history.js";
+import {evaluate} from "../engine/assessment.js";
+
+const output=document.getElementById("out");
+output.textContent="";
+
+function check(test,label){
+ output.textContent+=(test?"✓ ":"✗ ")+label+"\n";
+ if(!test)throw Error(label);
+}
+
+try{
+
+ const sim=new Simulation(cases[0],"practice");
+
+ check(
+  Object.keys(sim.s.facts).length===0,
+  "Patientenakte anfangs leer"
+ );
+
+ sim.ask(history.find(q=>q[0]==="medication"));
+
+ check(
+  !!sim.s.facts.medication,
+  "Medikamentenanamnese gespeichert"
+ );
+
+ sim.request("medicationPlan");
+
+ check(
+  sim.s.tasks.length===0,
+  "Einverständnis zur Angehörigenkommunikation"
+ );
+
+ sim.ask(history.find(q=>q[0]==="consent"));
+
+ sim.request("medicationPlan");
+
+ check(
+  sim.s.tasks.length===1,
+  "ZFA-Auftrag angelegt"
+ );
+
+ sim.advance(5);
+
+ check(
+  !!sim.s.documents.medicationPlan,
+  "Medikamentenplan eingetroffen"
+ );
+
+ check(
+  !sim.s.facts.medicationPlan,
+  "Dokument nicht automatisch als gelesen markiert"
+ );
+
+ sim.open("medicationPlan");
+
+ check(
+  !!sim.s.facts.medicationPlan,
+  "Dokument kann eingesehen werden"
+ );
+
+ sim.toggleTransfer("medication");
+
+ sim.transfer();
+
+ check(
+  sim.s.workplace==="clinic",
+  "Rollenwechsel erfolgreich"
+ );
+
+ check(
+  !!sim.s.facts.medication,
+  "Ausgewählte Information übertragen"
+ );
+
+ check(
+  !sim.s.facts.medicationPlan,
+  "Nicht ausgewählte Information fehlt in Klinikakte"
+ );
+
+ sim.setPlan("followUp","Folgetag");
+
+ sim.book();
+
+ sim.followup();
+
+ check(
+  sim.s.visit===2,
+  "Wiedervorstellung erfolgreich"
+ );
+
+ sim.finish();
+
+ const result=evaluate(sim.s);
+
+ check(
+  result.timeline.length>0,
+  "Verlaufsprotokoll vorhanden"
+ );
+
+ output.textContent+="\nAlle Logiktests abgeschlossen.";
+
+}catch(e){
+
+ output.textContent+="\nFehler: "+e.message;
+
+}
+</script>
+</body>
+</html>
